@@ -429,6 +429,13 @@ h1 {
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ── RESPONSIVE ──────────────────────────────────────── */
+@media (max-width: 768px) {
+  .ticker-wrap  { display: none; }
+  .next-session { display: none; }
+  .refresh-info { display: none; }
+  .header-divider { display: none; }
+}
+
 @media (max-width: 600px) {
   :root { --col-w: 280px; }
   h1 { font-size: 14px; }
