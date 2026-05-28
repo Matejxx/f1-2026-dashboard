@@ -122,15 +122,26 @@ const TEAMS = [
   }
 ];
 
+const GN = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+
 const RSS_FEEDS = [
-  { name: 'Autosport',     url: 'https://www.autosport.com/rss/f1/news/' },
-  { name: 'The Race',      url: 'https://the-race.com/feed/' },
-  { name: 'RaceFans',      url: 'https://www.racefans.net/feed/' },
+  // General F1 sources
+  { name: 'Autosport',      url: 'https://www.autosport.com/rss/f1/news/' },
+  { name: 'The Race',       url: 'https://the-race.com/feed/' },
+  { name: 'RaceFans',       url: 'https://www.racefans.net/feed/' },
   { name: 'MotorsportWeek', url: 'https://www.motorsportweek.com/feed/' },
-  { name: 'F1 Technical',  url: 'https://www.f1technical.net/rss/news' },
-  { name: 'Crash.net',     url: 'https://www.crash.net/rss/f1' },
-  { name: 'Motorsport',    url: 'https://www.motorsport.com/rss/f1/news/' },
-  { name: 'F1i',           url: 'https://f1i.com/category/formula-1/feed' },
+  { name: 'F1 Technical',   url: 'https://www.f1technical.net/rss/news' },
+  { name: 'Crash.net',      url: 'https://www.crash.net/rss/f1' },
+  { name: 'Motorsport',     url: 'https://www.motorsport.com/rss/f1/news/' },
+  { name: 'F1i',            url: 'https://f1i.com/category/formula-1/feed' },
+  // Google News — targeted per smaller team
+  { name: 'GNews',          url: GN('Audi F1 team formula 1'),           gnews: true },
+  { name: 'GNews',          url: GN('Cadillac F1 team formula 1'),        gnews: true },
+  { name: 'GNews',          url: GN('"Racing Bulls" F1'),                 gnews: true },
+  { name: 'GNews',          url: GN('Haas F1 team'),                      gnews: true },
+  { name: 'GNews',          url: GN('Williams Racing F1'),                gnews: true },
+  { name: 'GNews',          url: GN('Aston Martin F1 team'),              gnews: true },
+  { name: 'GNews',          url: GN('Alpine F1 team Colapinto Gasly'),    gnews: true },
 ];
 
 let cache = { data: null, timestamp: 0 };
@@ -156,21 +167,36 @@ function getMatchingTeams(article) {
   return matched;
 }
 
+function titleKey(title) {
+  return title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
+}
+
 async function fetchFeed(feed) {
   try {
     const result = await Promise.race([
       parser.parseURL(feed.url),
       new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 13000))
     ]);
-    return result.items.slice(0, 50).map(item => ({
-      id: item.guid || item.link || `${feed.name}::${item.title}`,
-      title: (item.title || '').replace(/<[^>]+>/g, '').trim(),
-      link: item.link || '#',
-      summary: (item.contentSnippet || item.summary || '').slice(0, 220),
-      published: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
-      source: feed.name,
-      image: extractImage(item)
-    }));
+    const limit = feed.gnews ? 100 : 60;
+    return result.items.slice(0, limit).map(item => {
+      const rawTitle = (item.title || '').replace(/<[^>]+>/g, '').trim();
+      // Google News appends " - Source Name" — strip it for cleaner display
+      const title = feed.gnews
+        ? rawTitle.replace(/\s+[-–]\s+[^-–]+$/, '').trim()
+        : rawTitle;
+      // Google News has redirect links; try to extract real URL from guid
+      const link = item.link || item.guid || '#';
+      return {
+        id: item.guid || link || `${feed.name}::${title}`,
+        title,
+        link,
+        summary: (item.contentSnippet || item.summary || '').slice(0, 220),
+        published: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
+        source: feed.name,
+        image: extractImage(item),
+        _titleKey: titleKey(title)
+      };
+    });
   } catch (err) {
     console.warn(`[${feed.name}] Failed: ${err.message}`);
     return [];
@@ -183,11 +209,17 @@ async function buildNewsData() {
   const results = await Promise.all(RSS_FEEDS.map(fetchFeed));
   const allArticles = results.flat();
 
-  // Deduplicate by URL
-  const seen = new Set();
+  // Deduplicate by URL, with title fallback for Google News redirect links
+  const seenUrls   = new Set();
+  const seenTitles = new Set();
   const unique = allArticles.filter(a => {
-    if (seen.has(a.link)) return false;
-    seen.add(a.link);
+    const isGNews = a.link.includes('news.google.com');
+    const key = isGNews ? null : a.link;
+    const tk  = a._titleKey;
+    if (key && seenUrls.has(key))    return false;
+    if (seenTitles.has(tk))          return false;
+    if (key) seenUrls.add(key);
+    seenTitles.add(tk);
     return true;
   });
 
