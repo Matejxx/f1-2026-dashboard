@@ -27,8 +27,8 @@ const TEAMS = [
     shortName: 'Red Bull',
     color: '#3671C6',
     accent: '#CC1E4A',
-    drivers: ['Max Verstappen', 'Liam Lawson'],
-    keywords: ['red bull', 'verstappen', 'lawson', 'horner', 'newey', 'red bull racing', 'rbr']
+    drivers: ['Max Verstappen', 'Isack Hadjar'],
+    keywords: ['red bull', 'verstappen', 'hadjar', 'horner', 'red bull racing', 'rbr']
   },
   {
     id: 'ferrari',
@@ -45,7 +45,7 @@ const TEAMS = [
     shortName: 'Mercedes',
     color: '#27F4D2',
     accent: '#000000',
-    drivers: ['George Russell', 'Kimi Antonelli'],
+    drivers: ['George Russell', 'Andrea Kimi Antonelli'],
     keywords: ['mercedes', 'russell', 'antonelli', 'brackley', 'wolff', 'amg petronas']
   },
   {
@@ -72,8 +72,8 @@ const TEAMS = [
     shortName: 'Alpine',
     color: '#0090FF',
     accent: '#FF87BC',
-    drivers: ['Pierre Gasly', 'Jack Doohan'],
-    keywords: ['alpine', 'gasly', 'doohan', 'enstone', 'renault f1', 'colapinto', 'famin']
+    drivers: ['Pierre Gasly', 'Franco Colapinto'],
+    keywords: ['alpine', 'gasly', 'colapinto', 'enstone', 'renault f1', 'famin']
   },
   {
     id: 'williams',
@@ -81,16 +81,15 @@ const TEAMS = [
     shortName: 'Williams',
     color: '#00A3E0',
     accent: '#FFFFFF',
-    drivers: ['Carlos Sainz', 'Alex Albon'],
+    drivers: ['Carlos Sainz', 'Alexander Albon'],
     keywords: ['williams', 'sainz', 'albon', 'grove', 'vowles']
   },
   {
     id: 'haas',
-    name: 'MoneyGram Haas',
+    name: 'Haas F1 Team',
     shortName: 'Haas',
-    color: '#E8002D',
-    accent: '#FFFFFF',
-    textOnLight: true,
+    color: '#B6BABD',
+    accent: '#E8002D',
     drivers: ['Esteban Ocon', 'Oliver Bearman'],
     keywords: ['haas', 'ocon', 'bearman', 'komatsu', 'kannapolis']
   },
@@ -101,7 +100,7 @@ const TEAMS = [
     color: '#BB0A21',
     accent: '#C0C0C0',
     drivers: ['Nico Hülkenberg', 'Gabriel Bortoleto'],
-    keywords: ['audi', 'sauber', 'hulkenberg', 'hülkenberg', 'bortoleto', 'hinwil', 'stake f1']
+    keywords: ['audi', 'sauber', 'hulkenberg', 'hülkenberg', 'bortoleto', 'hinwil']
   },
   {
     id: 'racingbulls',
@@ -109,8 +108,17 @@ const TEAMS = [
     shortName: 'Racing Bulls',
     color: '#5E67D2',
     accent: '#CC1E4A',
-    drivers: ['Yuki Tsunoda', 'Isack Hadjar'],
-    keywords: ['racing bulls', 'vcarb', 'tsunoda', 'hadjar', 'faenza', 'alphatauri', 'alpha tauri', 'lawson']
+    drivers: ['Liam Lawson', 'Arvid Lindblad'],
+    keywords: ['racing bulls', 'rb f1', 'lawson', 'lindblad', 'faenza', 'alphatauri']
+  },
+  {
+    id: 'cadillac',
+    name: 'Cadillac F1 Team',
+    shortName: 'Cadillac',
+    color: '#CC0000',
+    accent: '#B8A46E',
+    drivers: ['Valtteri Bottas', 'Sergio Pérez'],
+    keywords: ['cadillac', 'andretti', 'bottas', 'perez', 'pérez', 'twg']
   }
 ];
 
