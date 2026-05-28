@@ -177,7 +177,35 @@ async function loadNews(force = false) {
   }
 }
 
+// ── STANDINGS TICKER ─────────────────────────────────────────────────────────
+
+function buildTickerHTML(data) {
+  const drivers = data.drivers.map(d =>
+    `<span class="t-pos">${d.pos}.</span><span class="t-code">${d.code}</span><span class="t-pts">${d.points}</span>`
+  ).join(`<span class="t-sep">·</span>`);
+
+  const constructors = data.constructors.map(c =>
+    `<span class="t-pos">${c.pos}.</span><span class="t-cname">${c.name}</span><span class="t-pts">${c.points}</span>`
+  ).join(`<span class="t-sep">·</span>`);
+
+  return `<span class="t-label">Drivers</span>${drivers}<span class="t-div">|</span><span class="t-label">Constructors</span>${constructors}<span class="t-div">‣</span>`;
+}
+
+async function loadStandings() {
+  try {
+    const res = await fetch('/api/standings');
+    if (!res.ok) return;
+    const data = await res.json();
+    const html = buildTickerHTML(data);
+    document.getElementById('tickerA').innerHTML = html;
+    document.getElementById('tickerB').innerHTML = html;
+  } catch (e) {
+    // Standings failure is non-critical — ticker stays hidden/loading
+  }
+}
+
 document.getElementById('refreshBtn').addEventListener('click', () => loadNews(true));
 
 // Kick off
 loadNews();
+loadStandings();

@@ -211,6 +211,58 @@ async function buildNewsData() {
   };
 }
 
+// ── STANDINGS ────────────────────────────────────────────────────────────────
+
+let standingsCache = { data: null, timestamp: 0 };
+const STANDINGS_TTL = 30 * 60 * 1000;
+
+async function fetchStandings() {
+  const [dRes, cRes] = await Promise.all([
+    fetch('https://api.jolpi.ca/ergast/f1/2026/driverStandings.json'),
+    fetch('https://api.jolpi.ca/ergast/f1/2026/constructorStandings.json')
+  ]);
+  const [dData, cData] = await Promise.all([dRes.json(), cRes.json()]);
+
+  const dList = dData.MRData.StandingsTable.StandingsLists[0]?.DriverStandings || [];
+  const cList = cData.MRData.StandingsTable.StandingsLists[0]?.ConstructorStandings || [];
+
+  return {
+    drivers: dList.map(d => ({
+      pos: d.position,
+      code: d.Driver.code || d.Driver.familyName.slice(0, 3).toUpperCase(),
+      name: `${d.Driver.givenName} ${d.Driver.familyName}`,
+      points: d.points,
+      wins: d.wins
+    })),
+    constructors: cList.map(c => ({
+      pos: c.position,
+      name: c.Constructor.name,
+      points: c.points,
+      wins: c.wins
+    })),
+    round: dData.MRData.StandingsTable.StandingsLists[0]?.round || '?',
+    season: '2026'
+  };
+}
+
+app.get('/api/standings', async (req, res) => {
+  const now = Date.now();
+  if (standingsCache.data && (now - standingsCache.timestamp) < STANDINGS_TTL) {
+    return res.json(standingsCache.data);
+  }
+  try {
+    const data = await fetchStandings();
+    standingsCache = { data, timestamp: now };
+    res.json(data);
+  } catch (err) {
+    console.warn('Standings fetch failed:', err.message);
+    if (standingsCache.data) return res.json(standingsCache.data);
+    res.status(500).json({ error: 'Could not fetch standings' });
+  }
+});
+
+// ── NEWS ──────────────────────────────────────────────────────────────────────
+
 app.get('/api/news', async (req, res) => {
   const now = Date.now();
   const force = req.query.refresh === 'true';
