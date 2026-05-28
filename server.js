@@ -211,6 +211,69 @@ async function buildNewsData() {
   };
 }
 
+// ── NEXT SESSION ─────────────────────────────────────────────────────────────
+
+const SESSION_LABELS = {
+  fp1: 'FP1', fp2: 'FP2', fp3: 'FP3',
+  qualifying: 'Qualifying',
+  sprintQualifying: 'Sprint Quali',
+  sprint: 'Sprint',
+  gp: 'Race'
+};
+const SESSION_DURATION_MIN = {
+  fp1: 60, fp2: 60, fp3: 60,
+  qualifying: 60, sprintQualifying: 45, sprint: 30, gp: 120
+};
+
+let calendarCache = { data: null, timestamp: 0 };
+const CALENDAR_TTL = 60 * 60 * 1000;
+
+async function fetchNextSession() {
+  const now = Date.now();
+  if (!calendarCache.data || (now - calendarCache.timestamp) > CALENDAR_TTL) {
+    const res = await fetch('https://raw.githubusercontent.com/sportstimes/f1/main/_db/f1/2026.json');
+    calendarCache.data = await res.json();
+    calendarCache.timestamp = now;
+  }
+
+  const races = calendarCache.data.races;
+  const nowDate = new Date();
+
+  for (const race of races) {
+    const sessions = Object.entries(race.sessions || {});
+    sessions.sort((a, b) => new Date(a[1]) - new Date(b[1]));
+
+    for (const [key, isoTime] of sessions) {
+      const start = new Date(isoTime);
+      const durationMs = (SESSION_DURATION_MIN[key] || 60) * 60 * 1000;
+      const end = new Date(start.getTime() + durationMs);
+
+      if (end > nowDate) {
+        return {
+          session: SESSION_LABELS[key] || key,
+          gp: race.name.replace(' Grand Prix', ' GP'),
+          location: race.location || '',
+          round: race.round,
+          startISO: start.toISOString(),
+          endISO: end.toISOString(),
+          isLive: start <= nowDate && end > nowDate
+        };
+      }
+    }
+  }
+  return null;
+}
+
+app.get('/api/next-session', async (req, res) => {
+  try {
+    const data = await fetchNextSession();
+    res.json(data || { session: null });
+  } catch (err) {
+    console.warn('Next session fetch failed:', err.message);
+    res.status(500).json({ error: 'Could not fetch schedule' });
+  }
+});
+
 // ── STANDINGS ────────────────────────────────────────────────────────────────
 
 let standingsCache = { data: null, timestamp: 0 };

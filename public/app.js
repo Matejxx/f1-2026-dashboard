@@ -177,6 +177,68 @@ async function loadNews(force = false) {
   }
 }
 
+// ── NEXT SESSION COUNTDOWN ───────────────────────────────────────────────────
+
+let nextSessionData = null;
+let sessionCountdownTimer = null;
+
+function formatCountdown(ms) {
+  if (ms <= 0) return null;
+  const totalSecs = Math.floor(ms / 1000);
+  const d = Math.floor(totalSecs / 86400);
+  const h = Math.floor((totalSecs % 86400) / 3600);
+  const m = Math.floor((totalSecs % 3600) / 60);
+  const s = totalSecs % 60;
+
+  if (d > 0)  return `${d}d ${h}h ${m}m`;
+  if (h > 0)  return `${h}h ${m}m`;
+  if (m >= 5) return `${m}m`;
+  return `${m}m ${String(s).padStart(2, '0')}s`;
+}
+
+function tickSessionCountdown() {
+  const el    = document.getElementById('nsText');
+  const flag  = document.getElementById('nsFlag');
+  if (!el || !nextSessionData || !nextSessionData.session) return;
+
+  const now   = Date.now();
+  const start = new Date(nextSessionData.startISO).getTime();
+  const end   = new Date(nextSessionData.endISO).getTime();
+
+  if (now >= start && now < end) {
+    // LIVE
+    flag.className = 'ns-flag live';
+    el.innerHTML = `<strong>${nextSessionData.session}</strong> <span class="ns-live-badge">LIVE</span> — ${nextSessionData.gp}`;
+  } else if (now < start) {
+    const remaining = start - now;
+    const countdown = formatCountdown(remaining);
+    const soon = remaining < 60 * 60 * 1000; // under 1 hour
+    flag.className = 'ns-flag' + (soon ? ' soon' : '');
+    el.innerHTML = `<strong>${nextSessionData.session}</strong> ${nextSessionData.gp} — ${countdown}`;
+  } else {
+    // Session ended, refresh next-session data
+    clearInterval(sessionCountdownTimer);
+    loadNextSession();
+  }
+}
+
+async function loadNextSession() {
+  try {
+    const res = await fetch('/api/next-session');
+    if (!res.ok) return;
+    nextSessionData = await res.json();
+    if (!nextSessionData?.session) {
+      document.getElementById('nsText').textContent = 'Season ended';
+      return;
+    }
+    tickSessionCountdown();
+    clearInterval(sessionCountdownTimer);
+    sessionCountdownTimer = setInterval(tickSessionCountdown, 1000);
+  } catch (e) {
+    // non-critical
+  }
+}
+
 // ── STANDINGS TICKER ─────────────────────────────────────────────────────────
 
 function buildTickerHTML(data) {
@@ -209,3 +271,4 @@ document.getElementById('refreshBtn').addEventListener('click', () => loadNews(t
 // Kick off
 loadNews();
 loadStandings();
+loadNextSession();
