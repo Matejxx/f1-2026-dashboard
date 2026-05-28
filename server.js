@@ -1,0 +1,238 @@
+const express = require('express');
+const RSSParser = require('rss-parser');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+const parser = new RSSParser({
+  timeout: 12000,
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (compatible; F1Dashboard/1.0; RSS Reader)',
+    'Accept': 'application/rss+xml, application/xml, text/xml, */*'
+  },
+  customFields: {
+    item: [
+      ['media:content', 'mediaContent'],
+      ['media:thumbnail', 'mediaThumbnail'],
+      ['enclosure', 'enclosure'],
+    ]
+  }
+});
+
+const TEAMS = [
+  {
+    id: 'redbull',
+    name: 'Red Bull Racing',
+    shortName: 'Red Bull',
+    color: '#3671C6',
+    accent: '#CC1E4A',
+    drivers: ['Max Verstappen', 'Liam Lawson'],
+    keywords: ['red bull', 'verstappen', 'lawson', 'horner', 'newey', 'red bull racing', 'rbr']
+  },
+  {
+    id: 'ferrari',
+    name: 'Scuderia Ferrari',
+    shortName: 'Ferrari',
+    color: '#E8002D',
+    accent: '#FFCD34',
+    drivers: ['Charles Leclerc', 'Lewis Hamilton'],
+    keywords: ['ferrari', 'leclerc', 'hamilton', 'maranello', 'scuderia', 'vasseur']
+  },
+  {
+    id: 'mercedes',
+    name: 'Mercedes-AMG',
+    shortName: 'Mercedes',
+    color: '#27F4D2',
+    accent: '#000000',
+    drivers: ['George Russell', 'Kimi Antonelli'],
+    keywords: ['mercedes', 'russell', 'antonelli', 'brackley', 'wolff', 'amg petronas']
+  },
+  {
+    id: 'mclaren',
+    name: 'McLaren',
+    shortName: 'McLaren',
+    color: '#FF8000',
+    accent: '#000000',
+    drivers: ['Lando Norris', 'Oscar Piastri'],
+    keywords: ['mclaren', 'norris', 'piastri', 'woking', 'brown', 'stella', 'mcl']
+  },
+  {
+    id: 'astonmartin',
+    name: 'Aston Martin',
+    shortName: 'Aston Martin',
+    color: '#229971',
+    accent: '#FFFFFF',
+    drivers: ['Fernando Alonso', 'Lance Stroll'],
+    keywords: ['aston martin', 'alonso', 'stroll', 'krack', 'aramco']
+  },
+  {
+    id: 'alpine',
+    name: 'Alpine F1',
+    shortName: 'Alpine',
+    color: '#0090FF',
+    accent: '#FF87BC',
+    drivers: ['Pierre Gasly', 'Jack Doohan'],
+    keywords: ['alpine', 'gasly', 'doohan', 'enstone', 'renault f1', 'colapinto', 'famin']
+  },
+  {
+    id: 'williams',
+    name: 'Williams Racing',
+    shortName: 'Williams',
+    color: '#00A3E0',
+    accent: '#FFFFFF',
+    drivers: ['Carlos Sainz', 'Alex Albon'],
+    keywords: ['williams', 'sainz', 'albon', 'grove', 'vowles']
+  },
+  {
+    id: 'haas',
+    name: 'MoneyGram Haas',
+    shortName: 'Haas',
+    color: '#E8002D',
+    accent: '#FFFFFF',
+    textOnLight: true,
+    drivers: ['Esteban Ocon', 'Oliver Bearman'],
+    keywords: ['haas', 'ocon', 'bearman', 'komatsu', 'kannapolis']
+  },
+  {
+    id: 'audi',
+    name: 'Audi F1 Team',
+    shortName: 'Audi',
+    color: '#BB0A21',
+    accent: '#C0C0C0',
+    drivers: ['Nico Hülkenberg', 'Gabriel Bortoleto'],
+    keywords: ['audi', 'sauber', 'hulkenberg', 'hülkenberg', 'bortoleto', 'hinwil', 'stake f1']
+  },
+  {
+    id: 'racingbulls',
+    name: 'Racing Bulls',
+    shortName: 'Racing Bulls',
+    color: '#5E67D2',
+    accent: '#CC1E4A',
+    drivers: ['Yuki Tsunoda', 'Isack Hadjar'],
+    keywords: ['racing bulls', 'vcarb', 'tsunoda', 'hadjar', 'faenza', 'alphatauri', 'alpha tauri', 'lawson']
+  }
+];
+
+const RSS_FEEDS = [
+  { name: 'Autosport',     url: 'https://www.autosport.com/rss/f1/news/' },
+  { name: 'The Race',      url: 'https://the-race.com/feed/' },
+  { name: 'RaceFans',      url: 'https://www.racefans.net/feed/' },
+  { name: 'MotorsportWeek', url: 'https://www.motorsportweek.com/feed/' },
+  { name: 'F1 Technical',  url: 'https://www.f1technical.net/rss/news' },
+  { name: 'Crash.net',     url: 'https://www.crash.net/rss/f1' },
+  { name: 'Motorsport',    url: 'https://www.motorsport.com/rss/f1/news/' },
+  { name: 'F1i',           url: 'https://f1i.com/category/formula-1/feed' },
+];
+
+let cache = { data: null, timestamp: 0 };
+const CACHE_TTL = 5 * 60 * 1000;
+
+function extractImage(item) {
+  if (item.mediaContent && item.mediaContent.$) return item.mediaContent.$.url;
+  if (item.mediaThumbnail && item.mediaThumbnail.$) return item.mediaThumbnail.$.url;
+  if (item.enclosure && item.enclosure.url) return item.enclosure.url;
+  const imgMatch = (item.content || item['content:encoded'] || '').match(/<img[^>]+src="([^"]+)"/i);
+  if (imgMatch) return imgMatch[1];
+  return null;
+}
+
+function getMatchingTeams(article) {
+  const text = `${article.title || ''} ${article.contentSnippet || ''}`.toLowerCase();
+  const matched = [];
+  for (const team of TEAMS) {
+    if (team.keywords.some(kw => text.includes(kw.toLowerCase()))) {
+      matched.push(team.id);
+    }
+  }
+  return matched;
+}
+
+async function fetchFeed(feed) {
+  try {
+    const result = await Promise.race([
+      parser.parseURL(feed.url),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 13000))
+    ]);
+    return result.items.slice(0, 50).map(item => ({
+      id: item.guid || item.link || `${feed.name}::${item.title}`,
+      title: (item.title || '').replace(/<[^>]+>/g, '').trim(),
+      link: item.link || '#',
+      summary: (item.contentSnippet || item.summary || '').slice(0, 220),
+      published: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
+      source: feed.name,
+      image: extractImage(item)
+    }));
+  } catch (err) {
+    console.warn(`[${feed.name}] Failed: ${err.message}`);
+    return [];
+  }
+}
+
+async function buildNewsData() {
+  console.log(`[${new Date().toLocaleTimeString()}] Fetching ${RSS_FEEDS.length} RSS feeds...`);
+
+  const results = await Promise.all(RSS_FEEDS.map(fetchFeed));
+  const allArticles = results.flat();
+
+  // Deduplicate by URL
+  const seen = new Set();
+  const unique = allArticles.filter(a => {
+    if (seen.has(a.link)) return false;
+    seen.add(a.link);
+    return true;
+  });
+
+  console.log(`  Total unique articles: ${unique.length}`);
+
+  // Assign to teams
+  const teamNews = {};
+  TEAMS.forEach(t => { teamNews[t.id] = []; });
+
+  for (const article of unique) {
+    const teams = getMatchingTeams(article);
+    for (const teamId of teams) {
+      teamNews[teamId].push(article);
+    }
+  }
+
+  // Sort newest first, cap at 30 per team
+  for (const id of Object.keys(teamNews)) {
+    teamNews[id].sort((a, b) => new Date(b.published) - new Date(a.published));
+    teamNews[id] = teamNews[id].slice(0, 30);
+    console.log(`  ${id}: ${teamNews[id].length} articles`);
+  }
+
+  return {
+    teams: TEAMS,
+    news: teamNews,
+    fetchedAt: new Date().toISOString(),
+    totalArticles: unique.length
+  };
+}
+
+app.get('/api/news', async (req, res) => {
+  const now = Date.now();
+  const force = req.query.refresh === 'true';
+
+  if (!force && cache.data && (now - cache.timestamp) < CACHE_TTL) {
+    return res.json({ ...cache.data, cached: true });
+  }
+
+  try {
+    const data = await buildNewsData();
+    cache.data = data;
+    cache.timestamp = now;
+    res.json({ ...data, cached: false });
+  } catch (err) {
+    console.error('Build failed:', err);
+    if (cache.data) return res.json({ ...cache.data, cached: true, stale: true });
+    res.status(500).json({ error: 'Failed to fetch news' });
+  }
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.listen(PORT, () => {
+  console.log(`\n🏎  F1 2026 Dashboard → http://localhost:${PORT}\n`);
+});

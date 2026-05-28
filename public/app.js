@@ -1,0 +1,183 @@
+const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+let refreshTimer = null;
+let countdownTimer = null;
+let nextRefreshAt = null;
+let isLoading = false;
+
+function timeAgo(isoString) {
+  const diff = Date.now() - new Date(isoString).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1)  return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return `${d}d ago`;
+}
+
+function setStatus(state, text) {
+  const dot  = document.getElementById('statusDot');
+  const info = document.getElementById('refreshInfo');
+  dot.className = 'status-dot ' + (state || '');
+  info.textContent = text || '';
+}
+
+function updateCountdown() {
+  if (!nextRefreshAt) return;
+  const secs = Math.max(0, Math.round((nextRefreshAt - Date.now()) / 1000));
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  setStatus('live', `Next refresh in ${m}:${String(s).padStart(2, '0')}`);
+}
+
+function startCountdown() {
+  clearInterval(countdownTimer);
+  nextRefreshAt = Date.now() + REFRESH_INTERVAL;
+  countdownTimer = setInterval(updateCountdown, 1000);
+  updateCountdown();
+}
+
+function skeletonCards(n = 4) {
+  return Array.from({ length: n }, () => `
+    <div class="skeleton">
+      <div class="skel-line short"></div>
+      <div class="skel-line tall"></div>
+      <div class="skel-line med"></div>
+      <div class="skel-line short"></div>
+    </div>`).join('');
+}
+
+function renderColumns(teams) {
+  const scroll = document.getElementById('columnsScroll');
+  scroll.innerHTML = '';
+  teams.forEach(team => {
+    const col = document.createElement('div');
+    col.className = 'column';
+    col.id = `col-${team.id}`;
+    col.style.setProperty('--team-color', team.color);
+
+    const driverSpans = team.drivers
+      .map(d => `<span>${d}</span>`)
+      .join('<span style="color:var(--text-dim)"> · </span>');
+
+    col.innerHTML = `
+      <div class="column-header">
+        <div class="column-header-top">
+          <div class="team-name-row">
+            <div class="team-color-bar"></div>
+            <div class="team-name">${team.name}</div>
+          </div>
+          <div class="article-count" id="count-${team.id}">…</div>
+        </div>
+        <div class="team-drivers">${driverSpans}</div>
+      </div>
+      <div class="column-body" id="body-${team.id}">${skeletonCards()}</div>
+    `;
+    scroll.appendChild(col);
+  });
+}
+
+function renderArticles(teamId, articles, teamColor) {
+  const body  = document.getElementById(`body-${teamId}`);
+  const count = document.getElementById(`count-${teamId}`);
+  if (!body) return;
+
+  count.textContent = articles.length;
+
+  if (!articles.length) {
+    body.innerHTML = `<div class="no-articles">No recent news found for this team.</div>`;
+    return;
+  }
+
+  body.innerHTML = articles.map(a => {
+    const imgHtml = a.image
+      ? `<img class="article-img" src="${escHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+      : '';
+    return `
+      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer">
+        <div class="article-meta">
+          <span class="article-source">${escHtml(a.source)}</span>
+          <span class="article-time">${timeAgo(a.published)}</span>
+        </div>
+        <div class="article-title">${escHtml(a.title)}</div>
+        ${imgHtml}
+      </a>`;
+  }).join('');
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function loadNews(force = false) {
+  if (isLoading) return;
+  isLoading = true;
+
+  const btn = document.getElementById('refreshBtn');
+  const loading = document.getElementById('loadingScreen');
+  const errorScreen = document.getElementById('errorScreen');
+  const scroll = document.getElementById('columnsScroll');
+
+  btn.disabled = true;
+  setStatus('spin', 'Fetching news…');
+
+  // First load — show full loading screen
+  if (!scroll.children.length) {
+    loading.classList.remove('hidden');
+    errorScreen.classList.add('hidden');
+  }
+
+  const url = '/api/news' + (force ? '?refresh=true' : '');
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    loading.classList.add('hidden');
+    errorScreen.classList.add('hidden');
+
+    // Build columns on first load
+    if (!scroll.children.length) {
+      renderColumns(data.teams);
+    }
+
+    // Populate articles
+    data.teams.forEach(team => {
+      renderArticles(team.id, data.news[team.id] || [], team.color);
+    });
+
+    const when = new Date(data.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setStatus('live', `Updated ${when} · ${data.totalArticles} articles${data.cached ? ' (cached)' : ''}`);
+    startCountdown();
+
+    // Schedule next auto-refresh
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => loadNews(false), REFRESH_INTERVAL);
+
+  } catch (err) {
+    console.error(err);
+    loading.classList.add('hidden');
+    if (!scroll.children.length) {
+      errorScreen.classList.remove('hidden');
+      document.getElementById('errorMsg').textContent =
+        'Could not load news. Make sure the server is running on port 3000.';
+    } else {
+      setStatus('error', 'Refresh failed — will retry in 1 min');
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => loadNews(false), 60000);
+    }
+  } finally {
+    isLoading = false;
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('refreshBtn').addEventListener('click', () => loadNews(true));
+
+// Kick off
+loadNews();
