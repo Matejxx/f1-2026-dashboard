@@ -430,10 +430,11 @@ h1 {
 
 /* ── RESPONSIVE ──────────────────────────────────────── */
 @media (max-width: 768px) {
-  .ticker-wrap  { display: none; }
-  .next-session { display: none; }
-  .refresh-info { display: none; }
+  .ticker-wrap    { display: none; }
+  .refresh-info   { display: none; }
   .header-divider { display: none; }
+  .btn-label      { display: none; }
+  .refresh-btn    { padding: 6px 8px; }
 }
 
 @media (max-width: 600px) {
