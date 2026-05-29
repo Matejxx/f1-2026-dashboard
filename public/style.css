@@ -101,13 +101,13 @@ h1 {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .8px;
-  color: var(--text-dim);
+  color: var(--text-muted);
   text-transform: uppercase;
   margin-right: 8px;
 }
 .t-sep   { margin: 0 6px; color: var(--text-dim); }
-.t-div   { margin: 0 24px; color: var(--border); }
-.t-pos   { color: var(--text-dim); margin-right: 3px; font-size: 11px; }
+.t-div   { margin: 0 24px; color: var(--text-dim); }
+.t-pos   { color: var(--text-muted); margin-right: 3px; font-size: 11px; }
 .t-code  { font-weight: 700; color: var(--text); }
 .t-pts   { color: #e10600; font-weight: 600; margin-left: 3px; font-size: 11px; }
 .t-cname { font-weight: 600; color: var(--text); }
@@ -444,21 +444,21 @@ h1 {
 
 .footer-label {
   font-size: 12px;
-  color: var(--text-dim);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
 .footer-email {
   font-size: 11px;
-  color: var(--text-dim);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .footer-email a {
-  color: var(--text-dim);
+  color: var(--text-muted);
   text-decoration: none;
   transition: color .15s;
 }
-.footer-email a:hover { color: var(--text-muted); }
+.footer-email a:hover { color: var(--text); }
 
 /* ── DONATE BUTTONS ──────────────────────────────────── */
 .donate-btn {
