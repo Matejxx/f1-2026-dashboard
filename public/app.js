@@ -1,3 +1,76 @@
+// ── UUID TOKEN (anti-spam) ────────────────────────────────────────────────────
+function getToken() {
+  let t = localStorage.getItem('f1nl_token');
+  if (!t) {
+    t = crypto.randomUUID();
+    localStorage.setItem('f1nl_token', t);
+  }
+  return t;
+}
+const USER_TOKEN = getToken();
+
+// articleId → like count  (populated from /api/likes)
+let likeCounts = {};
+// Set of articleIds liked by this browser
+const likedByMe = new Set(JSON.parse(localStorage.getItem('f1nl_liked') || '[]'));
+
+function saveLiked() {
+  localStorage.setItem('f1nl_liked', JSON.stringify([...likedByMe]));
+}
+
+async function loadLikes() {
+  try {
+    const res = await fetch('/api/likes');
+    if (res.ok) likeCounts = await res.json();
+  } catch (_) {}
+}
+
+async function toggleLike(articleId, btnEl) {
+  const wasLiked = likedByMe.has(articleId);
+  // Optimistic update
+  const delta = wasLiked ? -1 : 1;
+  likeCounts[articleId] = Math.max(0, (likeCounts[articleId] || 0) + delta);
+  wasLiked ? likedByMe.delete(articleId) : likedByMe.add(articleId);
+  saveLiked();
+  updateLikeBtn(btnEl, articleId);
+
+  try {
+    const res = await fetch('/api/like', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ articleId, token: USER_TOKEN })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      likeCounts[articleId] = data.count;
+      data.liked ? likedByMe.add(articleId) : likedByMe.delete(articleId);
+      saveLiked();
+      updateLikeBtn(btnEl, articleId);
+    } else if (res.status === 429) {
+      // Revert optimistic update on rate-limit
+      likeCounts[articleId] = data.count;
+      wasLiked ? likedByMe.add(articleId) : likedByMe.delete(articleId);
+      saveLiked();
+      updateLikeBtn(btnEl, articleId);
+    }
+  } catch (_) {
+    // Revert on network error
+    likeCounts[articleId] = Math.max(0, (likeCounts[articleId] || 0) - delta);
+    wasLiked ? likedByMe.add(articleId) : likedByMe.delete(articleId);
+    saveLiked();
+    updateLikeBtn(btnEl, articleId);
+  }
+}
+
+function updateLikeBtn(btn, articleId) {
+  if (!btn) return;
+  const count = likeCounts[articleId] || 0;
+  const liked = likedByMe.has(articleId);
+  btn.classList.toggle('liked', liked);
+  btn.querySelector('.lc').textContent = count > 0 ? count : '';
+  btn.title = liked ? 'Remove recommendation' : 'Worth reading';
+}
+
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
 let refreshTimer = null;
 let countdownTimer = null;
@@ -92,16 +165,33 @@ function renderArticles(teamId, articles, teamColor) {
     const imgHtml = a.image
       ? `<img class="article-img" src="${escHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
       : '';
+    const count   = likeCounts[a.id] || 0;
+    const isLiked = likedByMe.has(a.id);
     return `
-      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer">
-        <div class="article-meta">
-          <span class="article-source">${escHtml(a.source)}</span>
-          <span class="article-time">${timeAgo(a.published)}</span>
-        </div>
-        <div class="article-title">${escHtml(a.title)}</div>
-        ${imgHtml}
-      </a>`;
+      <div class="article-wrap">
+        <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer">
+          <div class="article-meta">
+            <span class="article-source">${escHtml(a.source)}</span>
+            <span class="article-time">${timeAgo(a.published)}</span>
+          </div>
+          <div class="article-title">${escHtml(a.title)}</div>
+          ${imgHtml}
+        </a>
+        <button class="like-btn${isLiked ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+          <span class="lc">${count > 0 ? count : ''}</span>
+        </button>
+      </div>`;
   }).join('');
+
+  // Attach like button handlers
+  body.querySelectorAll('.like-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.classList.add('pop');
+      btn.addEventListener('animationend', () => btn.classList.remove('pop'), { once: true });
+      toggleLike(btn.dataset.id, btn);
+    });
+  });
 }
 
 function escHtml(str) {
@@ -346,6 +436,6 @@ closeBtn.addEventListener('click', closeSupport);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
 
 // Kick off
-loadNews();
+loadLikes().then(() => loadNews());
 loadStandings();
 loadNextSession();

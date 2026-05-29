@@ -370,6 +370,49 @@ h1 {
   background: var(--bg3);
 }
 
+/* ── ARTICLE WRAP + LIKE BUTTON ─────────────────────── */
+.article-wrap {
+  position: relative;
+}
+
+.like-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.08);
+  color: var(--text-dim);
+  border-radius: 20px;
+  padding: 3px 7px 3px 6px;
+  cursor: pointer;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 500;
+  transition: color .15s, background .15s, border-color .15s;
+  line-height: 1;
+}
+.like-btn:hover {
+  color: var(--text-muted);
+  background: rgba(255,255,255,.1);
+  border-color: rgba(255,255,255,.15);
+}
+.like-btn.liked {
+  color: #e10600;
+  background: rgba(225,6,0,.12);
+  border-color: rgba(225,6,0,.25);
+}
+.like-btn.liked svg { fill: #e10600; }
+
+@keyframes like-pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.like-btn.pop { animation: like-pop .25s ease; }
+
 /* ── LOADING / ERROR ─────────────────────────────────── */
 .loading-screen, .error-screen {
   position: absolute;

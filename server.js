@@ -3,6 +3,7 @@ const RSSParser = require('rss-parser');
 const path = require('path');
 
 const app = express();
+app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
 const parser = new RSSParser({
@@ -392,6 +393,70 @@ app.get('/api/news', async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch news' });
   }
 });
+
+// ── LIKES ─────────────────────────────────────────────────────────────────────
+
+const likes = {
+  counts: new Map(),   // articleId → Number
+  tokens: new Map(),   // articleId → Set<token>
+  ipWindow: new Map(), // ip → { count, resetAt }
+};
+
+const IP_MAX   = 30;              // max likes per IP per window
+const IP_WIN   = 60 * 60 * 1000; // 1 hour window
+const TOKEN_RE = /^[a-f0-9-]{36}$/; // UUID v4 format
+
+function getCount(id) { return likes.counts.get(id) || 0; }
+
+app.get('/api/likes', (req, res) => {
+  const out = {};
+  for (const [id, n] of likes.counts) if (n > 0) out[id] = n;
+  res.json(out);
+});
+
+app.post('/api/like', (req, res) => {
+  const { articleId, token } = req.body || {};
+
+  if (!articleId || !token || typeof articleId !== 'string' || typeof token !== 'string') {
+    return res.status(400).json({ error: 'Bad request' });
+  }
+  if (articleId.length > 600 || !TOKEN_RE.test(token)) {
+    return res.status(400).json({ error: 'Invalid input' });
+  }
+
+  // IP rate-limit (only applied to new likes, not unlikes)
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const ipd = likes.ipWindow.get(ip) || { count: 0, resetAt: now + IP_WIN };
+  if (now > ipd.resetAt) { ipd.count = 0; ipd.resetAt = now + IP_WIN; }
+
+  const tokenSet = likes.tokens.get(articleId) || new Set();
+  const alreadyLiked = tokenSet.has(token);
+
+  if (alreadyLiked) {
+    // Toggle off (unlike) — always allowed
+    tokenSet.delete(token);
+    const count = Math.max(0, getCount(articleId) - 1);
+    likes.counts.set(articleId, count);
+    likes.tokens.set(articleId, tokenSet);
+    return res.json({ liked: false, count });
+  }
+
+  // New like — check IP limit
+  if (ipd.count >= IP_MAX) {
+    return res.status(429).json({ error: 'Too many likes', count: getCount(articleId) });
+  }
+
+  tokenSet.add(token);
+  ipd.count++;
+  likes.ipWindow.set(ip, ipd);
+  const count = getCount(articleId) + 1;
+  likes.counts.set(articleId, count);
+  likes.tokens.set(articleId, tokenSet);
+  res.json({ liked: true, count });
+});
+
+// ── STATIC + SERVER ───────────────────────────────────────────────────────────
 
 app.use(express.static(path.join(__dirname, 'public')));
 
