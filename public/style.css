@@ -86,8 +86,8 @@ h1 {
 /* pause on hover handled via JS (Safari fix) */
 
 @keyframes ticker-scroll {
-  0%   { transform: translateX(0); }
-  100% { transform: translateX(var(--ticker-move, -50%)); }
+  0%   { transform: translateX(var(--ts, 100vw)); }
+  100% { transform: translateX(var(--te, -100%)); }
 }
 
 .ticker-half {

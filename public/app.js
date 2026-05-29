@@ -458,15 +458,29 @@ const tickerTrack = document.getElementById('tickerTrack');
 
 function initTickerAnimation() {
   const halfA = document.getElementById('tickerA');
+  const halfB = document.getElementById('tickerB');
   if (!tickerTrack || !halfA) return;
+
   requestAnimationFrame(() => {
-    const w = halfA.offsetWidth;
-    if (!w) return;
-    tickerTrack.style.setProperty('--ticker-move', `-${w}px`);
-    // Force Safari to restart animation with new value
+    const contentW = halfA.offsetWidth;
+    const wrapW   = tickerTrack.parentElement.offsetWidth;
+    if (!contentW || !wrapW) return;
+
+    // Single-copy mode: start off-screen right → scroll to off-screen left → loop
+    // The reset (jump back to right) happens off-screen — invisible to user
+    halfB.innerHTML = '';
+    halfB.style.display = 'none';
+
+    const totalPx  = wrapW + contentW;          // total px to travel
+    const speed    = 90;                         // px/sec — comfortable reading speed
+    const duration = Math.round(totalPx / speed);
+
+    tickerTrack.style.setProperty('--ts', `${wrapW}px`);     // start: just off-screen right
+    tickerTrack.style.setProperty('--te', `-${contentW}px`); // end: just off-screen left
+
     tickerTrack.style.animation = 'none';
     requestAnimationFrame(() => {
-      tickerTrack.style.animation = 'ticker-scroll 50s linear infinite';
+      tickerTrack.style.animation = `ticker-scroll ${duration}s linear infinite`;
     });
   });
 }
