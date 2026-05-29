@@ -93,7 +93,7 @@ function updateLikeBtn(btn, articleId) {
   btn.title = likedByMe.has(articleId) ? 'Remove recommendation' : 'Worth reading';
 }
 
-const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+const REFRESH_INTERVAL = 15 * 60 * 1000; // 15 minutes
 let refreshTimer = null;
 let countdownTimer = null;
 let nextRefreshAt = null;

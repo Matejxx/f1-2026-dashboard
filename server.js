@@ -146,7 +146,7 @@ const RSS_FEEDS = [
 ];
 
 let cache = { data: null, timestamp: 0 };
-const CACHE_TTL = 5 * 60 * 1000;
+const CACHE_TTL = 15 * 60 * 1000;
 
 function extractImage(item) {
   if (item.mediaContent && item.mediaContent.$) return item.mediaContent.$.url;
