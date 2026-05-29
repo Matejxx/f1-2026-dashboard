@@ -76,6 +76,9 @@
 <body>
   <header class="header">
     <div class="header-left">
+      <button class="hamburger-btn" id="hamburgerBtn" aria-label="Driver standings">
+        <span></span><span></span><span></span>
+      </button>
       <div class="f1-logo">F1</div>
       <div class="header-titles">
         <h1>F1 Newsletter</h1>
@@ -110,6 +113,20 @@
       <button onclick="loadNews(true)">Try again</button>
     </div>
     <div class="columns-scroll" id="columnsScroll"></div>
+  </div>
+
+  <!-- Mobile standings drawer -->
+  <div class="drawer-overlay hidden" id="drawerOverlay"></div>
+  <div class="drawer hidden" id="drawer">
+    <div class="drawer-header">
+      <span>🏆 Driver Standings 2026</span>
+      <button class="drawer-close" id="drawerClose">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody">
+      <p class="drawer-loading">Loading standings…</p>
+    </div>
   </div>
 
   <!-- Desktop footer -->

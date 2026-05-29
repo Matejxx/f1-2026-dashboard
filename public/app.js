@@ -408,6 +408,7 @@ function buildTickerHTML(data) {
 
 let constructorPoints = {};   // teamId → points string
 let lastConstructors  = [];   // last fetched constructors array (for reorder after columns render)
+let lastDrivers       = [];   // last fetched drivers array (for mobile drawer)
 
 function updateColumnPoints() {
   for (const [teamId, pts] of Object.entries(constructorPoints)) {
@@ -432,6 +433,8 @@ async function loadStandings() {
 
     // Store for later use (columns may not exist yet)
     lastConstructors = data.constructors;
+    lastDrivers      = data.drivers;
+    populateDrawer();
     constructorPoints = {};
     for (const c of data.constructors) {
       const teamId = CONSTRUCTOR_TO_ID[c.name];
@@ -489,6 +492,37 @@ if (tickerTrack) {
   tickerTrack.addEventListener('mouseenter', () => tickerTrack.style.animationPlayState = 'paused');
   tickerTrack.addEventListener('mouseleave', () => tickerTrack.style.animationPlayState = 'running');
 }
+
+// ── MOBILE HAMBURGER DRAWER ───────────────────────────────────────────────────
+const drawerOverlay = document.getElementById('drawerOverlay');
+const drawer        = document.getElementById('drawer');
+const drawerBody    = document.getElementById('drawerBody');
+
+function openDrawer()  {
+  drawer.classList.remove('hidden');
+  drawerOverlay.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeDrawer() {
+  drawer.classList.add('hidden');
+  drawerOverlay.classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+function populateDrawer() {
+  if (!lastDrivers.length) return;
+  drawerBody.innerHTML = lastDrivers.map(d => `
+    <div class="drawer-row">
+      <span class="dr-pos">${d.pos}</span>
+      <span class="dr-code">${d.code}</span>
+      <span class="dr-name">${d.name}</span>
+      <span class="dr-pts">${d.points} pts</span>
+    </div>`).join('');
+}
+
+document.getElementById('hamburgerBtn').addEventListener('click', openDrawer);
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+drawerOverlay.addEventListener('click', closeDrawer);
 
 // ── EMAIL ANTI-SPAM ───────────────────────────────────────────────────────────
 document.querySelectorAll('.footer-email[data-u][data-d]').forEach(el => {
