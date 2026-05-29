@@ -78,11 +78,10 @@ function renderColumns(teams) {
 }
 
 function renderArticles(teamId, articles, teamColor) {
-  const body  = document.getElementById(`body-${teamId}`);
-  const count = document.getElementById(`count-${teamId}`);
+  const body = document.getElementById(`body-${teamId}`);
   if (!body) return;
 
-  count.textContent = articles.length;
+  // Points badge is managed by updateColumnPoints() — don't overwrite it here
 
   if (!articles.length) {
     body.innerHTML = `<div class="no-articles">No recent news found for this team.</div>`;
@@ -144,6 +143,7 @@ async function loadNews(force = false) {
     // Build columns on first load
     if (!scroll.children.length) {
       renderColumns(data.teams);
+      updateColumnPoints(); // standings may have arrived before columns existed
     }
 
     // Populate articles
@@ -275,11 +275,18 @@ function buildTickerHTML(data) {
     `<span class="t-pos">${d.pos}.</span><span class="t-code">${d.code}</span><span class="t-pts">${d.points}</span>`
   ).join(`<span class="t-sep">·</span>`);
 
-  const constructors = data.constructors.map(c =>
-    `<span class="t-pos">${c.pos}.</span><span class="t-cname">${c.name}</span><span class="t-pts">${c.points}</span>`
-  ).join(`<span class="t-sep">·</span>`);
+  return `<span class="t-label">Drivers</span>${drivers}<span class="t-div">‣</span>`;
+}
 
-  return `<span class="t-label">Drivers</span>${drivers}<span class="t-div">|</span><span class="t-label">Constructors</span>${constructors}<span class="t-div">‣</span>`;
+// ── CONSTRUCTOR POINTS BADGE ──────────────────────────────────────────────────
+
+let constructorPoints = {}; // teamId → points string
+
+function updateColumnPoints() {
+  for (const [teamId, pts] of Object.entries(constructorPoints)) {
+    const el = document.getElementById(`count-${teamId}`);
+    if (el) el.innerHTML = `${pts} <span style="font-weight:400;opacity:.7">pts</span>`;
+  }
 }
 
 let standingsRefreshTimer = null;
@@ -290,10 +297,18 @@ async function loadStandings() {
     if (!res.ok) return;
     const data = await res.json();
 
-    // Update ticker
+    // Update ticker (drivers only)
     const html = buildTickerHTML(data);
     document.getElementById('tickerA').innerHTML = html;
     document.getElementById('tickerB').innerHTML = html;
+
+    // Store points and update column badges
+    constructorPoints = {};
+    for (const c of data.constructors) {
+      const teamId = CONSTRUCTOR_TO_ID[c.name];
+      if (teamId) constructorPoints[teamId] = c.points;
+    }
+    updateColumnPoints();
 
     // Reorder columns by constructor championship
     reorderColumns(data.constructors);
