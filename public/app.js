@@ -447,7 +447,7 @@ async function loadStandings() {
   }
 }
 
-document.getElementById('refreshBtn').addEventListener('click', () => loadNews(true));
+// Manual refresh removed — auto-refresh every 5 min
 
 // ── EMAIL ANTI-SPAM ───────────────────────────────────────────────────────────
 document.querySelectorAll('.footer-email[data-u][data-d]').forEach(el => {

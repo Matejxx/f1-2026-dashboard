@@ -172,21 +172,6 @@ h1 {
   white-space: nowrap;
 }
 
-.refresh-btn {
-  display: flex; align-items: center; gap: 5px;
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  font-size: 12px;
-  font-family: inherit;
-  padding: 5px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all .15s;
-  white-space: nowrap;
-}
-.refresh-btn:hover { background: var(--border); color: var(--text); }
-.refresh-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── COLUMNS WRAPPER ─────────────────────────────────── */
 .columns-wrapper {
@@ -645,8 +630,6 @@ h1 {
   .ticker-wrap              { display: none; }
   .refresh-info             { display: none; }
   .header-divider           { display: none; }
-  .btn-label                { display: none; }
-  .refresh-btn              { padding: 6px 8px; }
   .footer                   { display: none; }
   .mobile-support-btn       { display: flex; }
   .columns-wrapper          { height: calc(100vh - var(--header-h)); }
