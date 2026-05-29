@@ -259,12 +259,8 @@ async function loadNews() {
     loading.classList.add('hidden');
     errorScreen.classList.add('hidden');
 
-    // Build constructor color map from teams data
-    data.teams.forEach(t => {
-      // Map various constructor name forms to this team's color
-      constructorColors[t.name]      = t.color;
-      constructorColors[t.shortName] = t.color;
-    });
+    // Build teamId → color map
+    data.teams.forEach(t => { teamColors[t.id] = t.color; });
 
     // Build columns on first load
     if (!scroll.children.length) {
@@ -414,9 +410,9 @@ function buildTickerHTML(data) {
 // ── CONSTRUCTOR POINTS BADGE ──────────────────────────────────────────────────
 
 let constructorPoints = {};   // teamId → points string
-let lastConstructors  = [];   // last fetched constructors array (for reorder after columns render)
-let lastDrivers       = [];   // last fetched drivers array (for mobile drawer)
-let constructorColors = {};   // constructor name → team color
+let lastConstructors  = [];
+let lastDrivers       = [];
+let teamColors        = {};   // teamId → color (set when news loads)
 
 function updateColumnPoints() {
   for (const [teamId, pts] of Object.entries(constructorPoints)) {
@@ -502,38 +498,61 @@ if (tickerTrack) {
 }
 
 // ── MOBILE HAMBURGER DRAWER ───────────────────────────────────────────────────
-const drawerOverlay = document.getElementById('drawerOverlay');
-const drawer        = document.getElementById('drawer');
-const drawerBody    = document.getElementById('drawerBody');
+const drawerOverlay     = document.getElementById('drawerOverlay');
+const drawer            = document.getElementById('drawer');
+const drawerDriversEl   = document.getElementById('drawerDrivers');
+const drawerConstructEl = document.getElementById('drawerConstructors');
 
-function openDrawer()  {
-  drawer.classList.remove('hidden');
-  drawerOverlay.classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-}
-function closeDrawer() {
-  drawer.classList.add('hidden');
-  drawerOverlay.classList.add('hidden');
-  document.body.style.overflow = '';
+function teamColorById(constructorName) {
+  const id = CONSTRUCTOR_TO_ID[constructorName]
+    || Object.entries(CONSTRUCTOR_TO_ID).find(([k]) =>
+        constructorName.includes(k) || k.includes(constructorName))?.[1];
+  return id ? (teamColors[id] || 'var(--text-dim)') : 'var(--text-dim)';
 }
 
 function populateDrawer() {
-  if (!lastDrivers.length) return;
-  drawerBody.innerHTML = lastDrivers.map(d => {
-    // Find team color — try exact match, then partial match
-    const color = constructorColors[d.constructor]
-      || Object.entries(constructorColors).find(([k]) => d.constructor.includes(k) || k.includes(d.constructor))?.[1]
-      || 'var(--text-dim)';
-    return `
-    <div class="drawer-row">
-      <span class="dr-pos">${d.pos}</span>
-      <span class="dr-code">${d.code}</span>
-      <span class="dr-name">${d.name}</span>
-      <span class="dr-team" style="color:${color}">${d.constructor}</span>
-      <span class="dr-pts">${d.points}</span>
-    </div>`;
-  }).join('');
+  // Drivers tab
+  if (lastDrivers.length && drawerDriversEl) {
+    drawerDriversEl.innerHTML = lastDrivers.map(d => {
+      const color = teamColorById(d.constructor);
+      return `<div class="drawer-row">
+        <span class="dr-pos">${d.pos}</span>
+        <span class="dr-code">${d.code}</span>
+        <span class="dr-name">${d.name}</span>
+        <span class="dr-team" style="color:${color}">${d.constructor}</span>
+        <span class="dr-pts">${d.points}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Constructors tab
+  if (lastConstructors.length && drawerConstructEl) {
+    drawerConstructEl.innerHTML = lastConstructors.map(c => {
+      const color = teamColorById(c.name);
+      return `<div class="drawer-row">
+        <span class="dr-pos">${c.pos}</span>
+        <span class="dr-code" style="color:${color}">●</span>
+        <span class="dr-name" style="color:${color};font-weight:600">${c.name}</span>
+        <span class="dr-pts">${c.points}</span>
+      </div>`;
+    }).join('');
+  }
 }
+
+// Tab switching
+function switchTab(tab) {
+  document.querySelectorAll('.drawer-tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  const isDrivers = tab.id === 'tabDrivers';
+  drawerDriversEl.classList.toggle('hidden', !isDrivers);
+  drawerConstructEl.classList.toggle('hidden', isDrivers);
+}
+
+document.getElementById('tabDrivers').addEventListener('click', e => switchTab(e.currentTarget));
+document.getElementById('tabConstructors').addEventListener('click', e => switchTab(e.currentTarget));
+
+function openDrawer()  { drawer.classList.remove('hidden'); drawerOverlay.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
+function closeDrawer() { drawer.classList.add('hidden');    drawerOverlay.classList.add('hidden');    document.body.style.overflow = ''; }
 
 document.getElementById('hamburgerBtn').addEventListener('click', openDrawer);
 document.getElementById('drawerClose').addEventListener('click', closeDrawer);
