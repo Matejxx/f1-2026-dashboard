@@ -660,7 +660,7 @@ h1 {
 .drawer {
   position: fixed;
   top: 0; left: 0; bottom: 0;
-  width: min(300px, 85vw);
+  width: min(340px, 92vw);
   background: var(--bg2);
   border-right: 1px solid var(--border);
   z-index: 160;
@@ -735,6 +735,31 @@ h1 {
   font-size: 12px;
   color: var(--text-dim);
   padding: 20px 16px;
+}
+
+.drawer-support {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px 28px;
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  text-align: center;
+}
+.drawer-support-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.drawer-support-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.drawer-support .donate-lg {
+  width: 100%;
+  justify-content: center;
 }
 
 .drawer-row {

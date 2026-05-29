@@ -518,12 +518,25 @@ function populateDrawer() {
       const color = teamColorById(d.constructor);
       return `<div class="drawer-row">
         <span class="dr-pos">${d.pos}</span>
-        <span class="dr-code" style="color:${color}">${d.code}</span>
+        <span class="dr-code">${d.code}</span>
         <span class="dr-name">${d.name}</span>
         <span class="dr-team" style="color:${color}">${d.constructor}</span>
         <span class="dr-pts">${d.points}</span>
       </div>`;
-    }).join('');
+    }).join('') + `
+    <div class="drawer-support">
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="#e10600"><path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/></svg>
+      <p class="drawer-support-title">Support F1 Newsletter</p>
+      <p class="drawer-support-desc">If you enjoy F1 Newsletter, consider buying me a coffee or sending a tip via PayPal.</p>
+      <a href="https://buymeacoffee.com/f1newsletter" target="_blank" rel="noopener" class="donate-btn donate-bmc donate-lg">
+        <img src="https://cdn.simpleicons.org/buymeacoffee/000000" width="16" height="16" alt="">
+        Buy me a coffee
+      </a>
+      <a href="https://www.paypal.com/ncp/payment/RQUQ8N3AHX5SG" target="_blank" rel="noopener" class="donate-btn donate-pp donate-lg">
+        <img src="https://cdn.simpleicons.org/paypal/FFFFFF" width="16" height="16" alt="">
+        PayPal
+      </a>
+    </div>`;
   }
 
   // Constructors tab
