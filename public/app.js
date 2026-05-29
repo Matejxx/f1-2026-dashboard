@@ -25,6 +25,29 @@ async function loadLikes() {
   } catch (_) {}
 }
 
+// Silent one-way like on article open (no toggle)
+async function autoLike(articleId) {
+  if (likedByMe.has(articleId)) return; // already counted
+  likedByMe.add(articleId);
+  likeCounts[articleId] = (likeCounts[articleId] || 0) + 1;
+  saveLiked();
+  const btn = document.querySelector(`.like-btn[data-id="${CSS.escape(articleId)}"]`);
+  if (btn) updateLikeBtn(btn, articleId);
+  try {
+    const res = await fetch('/api/like', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ articleId, token: USER_TOKEN })
+    });
+    if (res.ok) {
+      const d = await res.json();
+      likeCounts[articleId] = d.count;
+      saveLiked();
+      if (btn) updateLikeBtn(btn, articleId);
+    }
+  } catch (_) {}
+}
+
 async function toggleLike(articleId, btnEl) {
   const wasLiked = likedByMe.has(articleId);
   // Optimistic update
@@ -168,28 +191,38 @@ function renderArticles(teamId, articles, teamColor) {
     const count   = likeCounts[a.id] || 0;
     const isLiked = likedByMe.has(a.id);
     return `
-      <div class="article-wrap">
-        <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer">
-          <div class="article-meta">
-            <span class="article-source">${escHtml(a.source)}</span>
-            <span class="article-time">${timeAgo(a.published)}</span>
-          </div>
+      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escHtml(a.id)}">
+        <div class="article-meta">
+          <span class="article-source">${escHtml(a.source)}</span>
+          <span class="article-time">${timeAgo(a.published)}</span>
+        </div>
+        <div class="article-row">
           <div class="article-title">${escHtml(a.title)}</div>
-          ${imgHtml}
-        </a>
-        <button class="like-btn${isLiked ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
-          <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
-          <span class="lc">${count > 0 ? count : ''}</span>
-        </button>
-      </div>`;
+          <button class="like-btn${isLiked ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+            <span class="lc">${count > 0 ? count : ''}</span>
+          </button>
+        </div>
+        ${imgHtml}
+      </a>`;
   }).join('');
 
-  // Attach like button handlers
+  // Like button — explicit click (toggle)
   body.querySelectorAll('.like-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
       btn.classList.add('pop');
       btn.addEventListener('animationend', () => btn.classList.remove('pop'), { once: true });
       toggleLike(btn.dataset.id, btn);
+    });
+  });
+
+  // Article link — auto-like on open (one-way, silent)
+  body.querySelectorAll('.article[data-aid]').forEach(link => {
+    link.addEventListener('click', e => {
+      if (e.target.closest('.like-btn')) return; // handled above
+      autoLike(link.dataset.aid);
     });
   });
 }
