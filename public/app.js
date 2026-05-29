@@ -428,6 +428,7 @@ async function loadStandings() {
     const html = buildTickerHTML(data);
     document.getElementById('tickerA').innerHTML = html;
     document.getElementById('tickerB').innerHTML = html;
+    initTickerAnimation();
 
     // Store for later use (columns may not exist yet)
     lastConstructors = data.constructors;
@@ -452,8 +453,24 @@ async function loadStandings() {
 
 // Manual refresh removed — auto-refresh every 5 min
 
-// ── TICKER PAUSE ON HOVER (Safari fix — CSS :hover breaks animation-play-state) ──
+// ── TICKER (Safari fix: use px instead of % for translateX) ──────────────────
 const tickerTrack = document.getElementById('tickerTrack');
+
+function initTickerAnimation() {
+  const halfA = document.getElementById('tickerA');
+  if (!tickerTrack || !halfA) return;
+  requestAnimationFrame(() => {
+    const w = halfA.offsetWidth;
+    if (!w) return;
+    tickerTrack.style.setProperty('--ticker-move', `-${w}px`);
+    // Force Safari to restart animation with new value
+    tickerTrack.style.animation = 'none';
+    requestAnimationFrame(() => {
+      tickerTrack.style.animation = 'ticker-scroll 50s linear infinite';
+    });
+  });
+}
+
 if (tickerTrack) {
   tickerTrack.addEventListener('mouseenter', () => tickerTrack.style.animationPlayState = 'paused');
   tickerTrack.addEventListener('mouseleave', () => tickerTrack.style.animationPlayState = 'running');
