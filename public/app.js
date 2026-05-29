@@ -545,7 +545,7 @@ function populateDrawer() {
       const color = teamColorById(c.name);
       return `<div class="drawer-row">
         <span class="dr-pos">${c.pos}</span>
-        <span class="dr-name" style="color:${color};font-weight:700;flex:1">${c.name}</span>
+        <span class="dr-name" style="flex:1;font-weight:600">${c.name}</span>
         <span class="dr-pts">${c.points}</span>
       </div>`;
     }).join('');
