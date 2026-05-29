@@ -472,7 +472,7 @@ function initTickerAnimation() {
     halfB.style.display = 'none';
 
     const totalPx  = wrapW + contentW;          // total px to travel
-    const speed    = 90;                         // px/sec — comfortable reading speed
+    const speed    = 45;                         // px/sec — comfortable reading speed
     const duration = Math.round(totalPx / speed);
 
     tickerTrack.style.setProperty('--ts', `${wrapW}px`);     // start: just off-screen right
