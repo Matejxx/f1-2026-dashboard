@@ -261,6 +261,7 @@ async function loadNews() {
 
     // Build teamId → color map
     data.teams.forEach(t => { teamColors[t.id] = t.color; });
+    populateDrawer(); // re-render drawer now that colors are available
 
     // Build columns on first load
     if (!scroll.children.length) {
@@ -517,7 +518,7 @@ function populateDrawer() {
       const color = teamColorById(d.constructor);
       return `<div class="drawer-row">
         <span class="dr-pos">${d.pos}</span>
-        <span class="dr-code">${d.code}</span>
+        <span class="dr-code" style="color:${color}">${d.code}</span>
         <span class="dr-name">${d.name}</span>
         <span class="dr-team" style="color:${color}">${d.constructor}</span>
         <span class="dr-pts">${d.points}</span>
@@ -531,8 +532,7 @@ function populateDrawer() {
       const color = teamColorById(c.name);
       return `<div class="drawer-row">
         <span class="dr-pos">${c.pos}</span>
-        <span class="dr-code" style="color:${color}">●</span>
-        <span class="dr-name" style="color:${color};font-weight:600">${c.name}</span>
+        <span class="dr-name" style="color:${color};font-weight:700;flex:1">${c.name}</span>
         <span class="dr-pts">${c.points}</span>
       </div>`;
     }).join('');
