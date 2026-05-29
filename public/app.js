@@ -239,7 +239,36 @@ async function loadNextSession() {
   }
 }
 
-// ── STANDINGS TICKER ─────────────────────────────────────────────────────────
+// ── STANDINGS TICKER + COLUMN ORDER ─────────────────────────────────────────
+
+// Maps Jolpica constructor names → our team IDs
+const CONSTRUCTOR_TO_ID = {
+  'Red Bull':         'redbull',
+  'Ferrari':          'ferrari',
+  'Mercedes':         'mercedes',
+  'McLaren':          'mclaren',
+  'Aston Martin':     'astonmartin',
+  'Alpine F1 Team':   'alpine',
+  'Williams':         'williams',
+  'Haas F1 Team':     'haas',
+  'Audi':             'audi',
+  'RB F1 Team':       'racingbulls',
+  'Cadillac':         'cadillac',
+  'Cadillac F1 Team': 'cadillac',
+};
+
+function reorderColumns(constructors) {
+  const scroll = document.getElementById('columnsScroll');
+  if (!scroll || !scroll.children.length) return;
+
+  // appendChild moves existing node to end — doing it in standings order sorts them
+  for (const c of constructors) {
+    const teamId = CONSTRUCTOR_TO_ID[c.name];
+    if (!teamId) continue;
+    const col = document.getElementById(`col-${teamId}`);
+    if (col) scroll.appendChild(col);
+  }
+}
 
 function buildTickerHTML(data) {
   const drivers = data.drivers.map(d =>
@@ -253,16 +282,28 @@ function buildTickerHTML(data) {
   return `<span class="t-label">Drivers</span>${drivers}<span class="t-div">|</span><span class="t-label">Constructors</span>${constructors}<span class="t-div">‣</span>`;
 }
 
+let standingsRefreshTimer = null;
+
 async function loadStandings() {
   try {
     const res = await fetch('/api/standings');
     if (!res.ok) return;
     const data = await res.json();
+
+    // Update ticker
     const html = buildTickerHTML(data);
     document.getElementById('tickerA').innerHTML = html;
     document.getElementById('tickerB').innerHTML = html;
+
+    // Reorder columns by constructor championship
+    reorderColumns(data.constructors);
+
+    // Schedule next standings refresh (every 15 min — server caches 30 min)
+    clearTimeout(standingsRefreshTimer);
+    standingsRefreshTimer = setTimeout(loadStandings, 15 * 60 * 1000);
   } catch (e) {
-    // Standings failure is non-critical — ticker stays hidden/loading
+    // Non-critical — retry in 5 min on error
+    standingsRefreshTimer = setTimeout(loadStandings, 5 * 60 * 1000);
   }
 }
 
