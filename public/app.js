@@ -143,7 +143,8 @@ async function loadNews(force = false) {
     // Build columns on first load
     if (!scroll.children.length) {
       renderColumns(data.teams);
-      updateColumnPoints(); // standings may have arrived before columns existed
+      updateColumnPoints();              // standings may have arrived before columns existed
+      if (lastConstructors.length) reorderColumns(lastConstructors); // apply saved order
     }
 
     // Populate articles
@@ -280,7 +281,8 @@ function buildTickerHTML(data) {
 
 // ── CONSTRUCTOR POINTS BADGE ──────────────────────────────────────────────────
 
-let constructorPoints = {}; // teamId → points string
+let constructorPoints = {};   // teamId → points string
+let lastConstructors  = [];   // last fetched constructors array (for reorder after columns render)
 
 function updateColumnPoints() {
   for (const [teamId, pts] of Object.entries(constructorPoints)) {
@@ -302,7 +304,8 @@ async function loadStandings() {
     document.getElementById('tickerA').innerHTML = html;
     document.getElementById('tickerB').innerHTML = html;
 
-    // Store points and update column badges
+    // Store for later use (columns may not exist yet)
+    lastConstructors = data.constructors;
     constructorPoints = {};
     for (const c of data.constructors) {
       const teamId = CONSTRUCTOR_TO_ID[c.name];
@@ -310,7 +313,7 @@ async function loadStandings() {
     }
     updateColumnPoints();
 
-    // Reorder columns by constructor championship
+    // Reorder columns by constructor championship (only if columns already exist)
     reorderColumns(data.constructors);
 
     // Schedule next standings refresh (every 15 min — server caches 30 min)
