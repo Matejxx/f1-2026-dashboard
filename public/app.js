@@ -327,6 +327,18 @@ async function loadStandings() {
 
 document.getElementById('refreshBtn').addEventListener('click', () => loadNews(true));
 
+// ── SUPPORT POPUP ─────────────────────────────────────────────────────────────
+const overlay   = document.getElementById('supportOverlay');
+const openBtn   = document.getElementById('mobileSupportBtn');
+const closeBtn  = document.getElementById('supportClose');
+
+function openSupport()  { overlay.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
+function closeSupport() { overlay.classList.add('hidden');    document.body.style.overflow = ''; }
+
+openBtn.addEventListener('click', openSupport);
+closeBtn.addEventListener('click', closeSupport);
+overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
+
 // Kick off
 loadNews();
 loadStandings();

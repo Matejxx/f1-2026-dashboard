@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>F1 2026 Dashboard</title>
+  <title>F1 Newsletter 2026</title>
   <link rel="stylesheet" href="style.css">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9279778302363258" crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,6 @@
         <span class="ticker-half" id="tickerB" aria-hidden="true"></span>
       </div>
     </div>
-
     <div class="header-right">
       <div class="next-session" id="nextSession" title="Time to next F1 session">
         <span class="ns-flag" id="nsFlag">●</span>
@@ -54,6 +53,59 @@
       <button onclick="loadNews(true)">Try again</button>
     </div>
     <div class="columns-scroll" id="columnsScroll"></div>
+  </div>
+
+  <!-- Desktop footer -->
+  <footer class="footer">
+    <span class="footer-label">Support F1 Newsletter</span>
+    <div class="footer-donate">
+      <a href="https://buymeacoffee.com/f1newsletter" target="_blank" rel="noopener" class="donate-btn donate-bmc">
+        <img src="https://cdn.simpleicons.org/buymeacoffee/000000" width="16" height="16" alt="">
+        Buy me a coffee
+      </a>
+      <a href="https://www.paypal.com/ncp/payment/RQUQ8N3AHX5SG" target="_blank" rel="noopener" class="donate-btn donate-pp">
+        <img src="https://cdn.simpleicons.org/paypal/FFFFFF" width="16" height="16" alt="">
+        PayPal
+      </a>
+    </div>
+  </footer>
+
+  <!-- Mobile floating support button -->
+  <button class="mobile-support-btn" id="mobileSupportBtn" aria-label="Send Thank You">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/>
+    </svg>
+    Send Thank You
+  </button>
+
+  <!-- Support popup (mobile) -->
+  <div class="support-overlay hidden" id="supportOverlay">
+    <div class="support-popup" id="supportPopup">
+      <div class="support-popup-header">
+        <span class="support-popup-title">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#e10600">
+            <path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/>
+          </svg>
+          Support F1 Newsletter
+        </span>
+        <button class="support-popup-close" id="supportClose" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <p class="support-popup-desc">If you enjoy F1 Newsletter, consider buying me a coffee or sending a tip via PayPal. Thank you! 🏎</p>
+      <div class="support-popup-btns">
+        <a href="https://buymeacoffee.com/f1newsletter" target="_blank" rel="noopener" class="donate-btn donate-bmc donate-lg">
+          <img src="https://cdn.simpleicons.org/buymeacoffee/000000" width="18" height="18" alt="">
+          Buy me a coffee
+        </a>
+        <a href="https://www.paypal.com/ncp/payment/RQUQ8N3AHX5SG" target="_blank" rel="noopener" class="donate-btn donate-pp donate-lg">
+          <img src="https://cdn.simpleicons.org/paypal/FFFFFF" width="18" height="18" alt="">
+          PayPal
+        </a>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
