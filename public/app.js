@@ -452,6 +452,13 @@ async function loadStandings() {
 
 // Manual refresh removed — auto-refresh every 5 min
 
+// ── TICKER PAUSE ON HOVER (Safari fix — CSS :hover breaks animation-play-state) ──
+const tickerTrack = document.getElementById('tickerTrack');
+if (tickerTrack) {
+  tickerTrack.addEventListener('mouseenter', () => tickerTrack.style.animationPlayState = 'paused');
+  tickerTrack.addEventListener('mouseleave', () => tickerTrack.style.animationPlayState = 'running');
+}
+
 // ── EMAIL ANTI-SPAM ───────────────────────────────────────────────────────────
 document.querySelectorAll('.footer-email[data-u][data-d]').forEach(el => {
   const addr = el.dataset.u + '@' + el.dataset.d;

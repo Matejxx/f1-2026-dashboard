@@ -83,7 +83,7 @@ h1 {
   width: max-content;
   animation: ticker-scroll 50s linear infinite;
 }
-.ticker-track:hover { animation-play-state: paused; }
+/* pause on hover handled via JS (Safari fix) */
 
 @keyframes ticker-scroll {
   0%   { transform: translateX(0); }
