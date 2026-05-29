@@ -342,6 +342,7 @@ async function fetchStandings() {
       pos: d.position,
       code: d.Driver.code || d.Driver.familyName.slice(0, 3).toUpperCase(),
       name: `${d.Driver.givenName} ${d.Driver.familyName}`,
+      constructor: d.Constructors?.[0]?.name || '',
       points: d.points,
       wins: d.wins
     })),

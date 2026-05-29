@@ -259,6 +259,13 @@ async function loadNews() {
     loading.classList.add('hidden');
     errorScreen.classList.add('hidden');
 
+    // Build constructor color map from teams data
+    data.teams.forEach(t => {
+      // Map various constructor name forms to this team's color
+      constructorColors[t.name]      = t.color;
+      constructorColors[t.shortName] = t.color;
+    });
+
     // Build columns on first load
     if (!scroll.children.length) {
       renderColumns(data.teams);
@@ -409,6 +416,7 @@ function buildTickerHTML(data) {
 let constructorPoints = {};   // teamId → points string
 let lastConstructors  = [];   // last fetched constructors array (for reorder after columns render)
 let lastDrivers       = [];   // last fetched drivers array (for mobile drawer)
+let constructorColors = {};   // constructor name → team color
 
 function updateColumnPoints() {
   for (const [teamId, pts] of Object.entries(constructorPoints)) {
@@ -511,13 +519,20 @@ function closeDrawer() {
 
 function populateDrawer() {
   if (!lastDrivers.length) return;
-  drawerBody.innerHTML = lastDrivers.map(d => `
+  drawerBody.innerHTML = lastDrivers.map(d => {
+    // Find team color — try exact match, then partial match
+    const color = constructorColors[d.constructor]
+      || Object.entries(constructorColors).find(([k]) => d.constructor.includes(k) || k.includes(d.constructor))?.[1]
+      || 'var(--text-dim)';
+    return `
     <div class="drawer-row">
       <span class="dr-pos">${d.pos}</span>
       <span class="dr-code">${d.code}</span>
       <span class="dr-name">${d.name}</span>
-      <span class="dr-pts">${d.points} pts</span>
-    </div>`).join('');
+      <span class="dr-team" style="color:${color}">${d.constructor}</span>
+      <span class="dr-pts">${d.points}</span>
+    </div>`;
+  }).join('');
 }
 
 document.getElementById('hamburgerBtn').addEventListener('click', openDrawer);
