@@ -88,10 +88,9 @@ async function toggleLike(articleId, btnEl) {
 function updateLikeBtn(btn, articleId) {
   if (!btn) return;
   const count = likeCounts[articleId] || 0;
-  const liked = likedByMe.has(articleId);
-  btn.classList.toggle('liked', liked);
+  btn.classList.toggle('liked', count > 0);
   btn.querySelector('.lc').textContent = count > 0 ? count : '';
-  btn.title = liked ? 'Remove recommendation' : 'Worth reading';
+  btn.title = likedByMe.has(articleId) ? 'Remove recommendation' : 'Worth reading';
 }
 
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
@@ -198,7 +197,7 @@ function renderArticles(teamId, articles, teamColor) {
         </div>
         <div class="article-row">
           <div class="article-title">${escHtml(a.title)}</div>
-          <button class="like-btn${isLiked ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
+          <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
             <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
             <span class="lc">${count > 0 ? count : ''}</span>
           </button>
