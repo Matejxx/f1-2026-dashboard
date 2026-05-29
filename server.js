@@ -374,24 +374,10 @@ app.get('/api/standings', async (req, res) => {
 
 // ── NEWS ──────────────────────────────────────────────────────────────────────
 
-const forceRefreshCooldown = new Map(); // ip → lastForceAt
-const FORCE_COOLDOWN = 30 * 1000; // 30 sekúnd
-
 app.get('/api/news', async (req, res) => {
   const now = Date.now();
-  const force = req.query.refresh === 'true';
 
-  if (force) {
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-    const lastForce = forceRefreshCooldown.get(ip) || 0;
-    if (now - lastForce < FORCE_COOLDOWN) {
-      // Cooldown aktívny — vráť cache, nefetchuj
-      return res.json({ ...cache.data, cached: true, cooldown: true });
-    }
-    forceRefreshCooldown.set(ip, now);
-  }
-
-  if (!force && cache.data && (now - cache.timestamp) < CACHE_TTL) {
+  if (cache.data && (now - cache.timestamp) < CACHE_TTL) {
     return res.json({ ...cache.data, cached: true });
   }
 

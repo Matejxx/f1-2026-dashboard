@@ -234,16 +234,13 @@ function escHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-async function loadNews(force = false) {
+async function loadNews() {
   if (isLoading) return;
   isLoading = true;
 
-  const btn = document.getElementById('refreshBtn');
   const loading = document.getElementById('loadingScreen');
   const errorScreen = document.getElementById('errorScreen');
   const scroll = document.getElementById('columnsScroll');
-
-  btn.disabled = true;
   setStatus('spin', 'Fetching news…');
 
   // First load — show full loading screen
@@ -252,7 +249,7 @@ async function loadNews(force = false) {
     errorScreen.classList.add('hidden');
   }
 
-  const url = '/api/news' + (force ? '?refresh=true' : '');
+  const url = '/api/news';
 
   try {
     const res = await fetch(url);
@@ -276,11 +273,18 @@ async function loadNews(force = false) {
 
     const when = new Date(data.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setStatus('live', `Updated ${when} · ${data.totalArticles} articles${data.cached ? ' (cached)' : ''}`);
-    startCountdown();
 
-    // Schedule next auto-refresh
+    // Sync countdown to server's actual fetchedAt, not to page load time
+    const elapsed  = Date.now() - new Date(data.fetchedAt).getTime();
+    const remaining = Math.max(10000, REFRESH_INTERVAL - elapsed);
+    clearInterval(countdownTimer);
+    nextRefreshAt = Date.now() + remaining;
+    countdownTimer = setInterval(updateCountdown, 1000);
+    updateCountdown();
+
+    // Schedule next fetch to match server cache expiry
     clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => loadNews(false), REFRESH_INTERVAL);
+    refreshTimer = setTimeout(() => loadNews(), remaining);
 
   } catch (err) {
     console.error(err);
@@ -288,15 +292,14 @@ async function loadNews(force = false) {
     if (!scroll.children.length) {
       errorScreen.classList.remove('hidden');
       document.getElementById('errorMsg').textContent =
-        'Could not load news. Make sure the server is running on port 3000.';
+        'Could not load news. Check that the server is running.';
     } else {
       setStatus('error', 'Refresh failed — will retry in 1 min');
       clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => loadNews(false), 60000);
+      refreshTimer = setTimeout(() => loadNews(), 60000);
     }
   } finally {
     isLoading = false;
-    btn.disabled = false;
   }
 }
 
