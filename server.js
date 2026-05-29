@@ -458,6 +458,52 @@ app.post('/api/like', (req, res) => {
 
 // ── STATIC + SERVER ───────────────────────────────────────────────────────────
 
+const fs = require('fs').promises;
+const HTML_PATH = path.join(__dirname, 'public/index.html');
+let htmlTemplate = null;
+
+async function getHtml() {
+  if (!htmlTemplate) htmlTemplate = await fs.readFile(HTML_PATH, 'utf8');
+  return htmlTemplate;
+}
+
+// Serve index.html with dynamic JSON-LD injected
+app.get('/', async (req, res) => {
+  try {
+    const [html, nextSession] = await Promise.all([getHtml(), fetchNextSession().catch(() => null)]);
+
+    let dynamicLd = '';
+    if (nextSession?.session) {
+      const gpName = nextSession.gp.replace(' GP', ' Grand Prix');
+      dynamicLd = `<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SportsEvent",
+  "name": "Formula 1 ${gpName} 2026",
+  "description": "Formula 1 2026 ${gpName} — ${nextSession.session} starts ${new Date(nextSession.startISO).toUTCString()}",
+  "startDate": "${nextSession.startISO}",
+  "endDate": "${nextSession.endISO}",
+  "sport": "Motorsport",
+  "location": { "@type": "Place", "name": "${escapeJson(nextSession.location || nextSession.gp)}" },
+  "organizer": { "@type": "Organization", "name": "Formula 1", "url": "https://www.formula1.com" },
+  "url": "https://www.f1newsletter.com"
+}
+</script>`;
+    }
+
+    const output = html.replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300'); // 5 min cache
+    res.send(output);
+  } catch (err) {
+    res.sendFile(HTML_PATH);
+  }
+});
+
+function escapeJson(str) {
+  return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, () => {
