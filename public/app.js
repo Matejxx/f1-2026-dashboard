@@ -327,6 +327,12 @@ async function loadStandings() {
 
 document.getElementById('refreshBtn').addEventListener('click', () => loadNews(true));
 
+// ── EMAIL ANTI-SPAM ───────────────────────────────────────────────────────────
+document.querySelectorAll('.footer-email[data-u][data-d]').forEach(el => {
+  const addr = el.dataset.u + '@' + el.dataset.d;
+  el.innerHTML = `<a href="mailto:${addr}">${addr}</a>`;
+});
+
 // ── SUPPORT POPUP ─────────────────────────────────────────────────────────────
 const overlay   = document.getElementById('supportOverlay');
 const openBtn   = document.getElementById('mobileSupportBtn');
