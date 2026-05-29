@@ -180,11 +180,18 @@ async function fetchFeed(feed) {
     const limit = feed.gnews ? 100 : 60;
     return result.items.slice(0, limit).map(item => {
       const rawTitle = (item.title || '').replace(/<[^>]+>/g, '').trim();
-      // Google News appends " - Source Name" — strip it for cleaner display
-      const title = feed.gnews
-        ? rawTitle.replace(/\s+[-–]\s+[^-–]+$/, '').trim()
-        : rawTitle;
-      // Google News has redirect links; try to extract real URL from guid
+      let title = rawTitle;
+      let source = feed.name;
+
+      if (feed.gnews) {
+        // Google News format: "Article title - Publisher Name"
+        const sep = rawTitle.search(/\s+[-–]\s+[^-–]{2,40}$/);
+        if (sep !== -1) {
+          source = rawTitle.slice(sep).replace(/^\s*[-–]\s*/, '').trim();
+          title  = rawTitle.slice(0, sep).trim();
+        }
+      }
+
       const link = item.link || item.guid || '#';
       return {
         id: item.guid || link || `${feed.name}::${title}`,
@@ -192,7 +199,7 @@ async function fetchFeed(feed) {
         link,
         summary: (item.contentSnippet || item.summary || '').slice(0, 220),
         published: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
-        source: feed.name,
+        source,
         image: extractImage(item),
         _titleKey: titleKey(title)
       };
