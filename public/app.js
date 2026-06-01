@@ -28,7 +28,7 @@ function buildCalRows(data) {
     const sprint = `<span class="cal-sprint">${r.sprint ? 'Sprint' : ''}</span>`;
     return `<div class="cal-row ${isNext ? 'next' : ''}">
       <span class="cal-round">${r.round}</span>
-      <span class="cal-name">${r.name} GP</span>
+      <span class="cal-name">${r.name.length <= 12 ? r.name + ' GP' : r.name}</span>
       ${sprint}
       <span class="cal-date">${formatRaceDate(r.gp)}</span>
     </div>`;
