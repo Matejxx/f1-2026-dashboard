@@ -614,7 +614,7 @@ app.get('/', async (req, res) => {
 },
 "organizer":{"@type":"Organization","name":"Formula 1","url":"https://www.formula1.com"},
 "performer":{"@type":"SportsTeam","name":"Formula 1 Teams"},
-"offers":{"@type":"Offer","url":"https://www.formula1.com/en/subscribe-to-f1-tv","price":"9.99","priceCurrency":"USD","availability":"https://schema.org/InStock"},
+"offers":{"@type":"Offer","url":"https://www.formula1.com/en/subscribe-to-f1-tv","price":"9.99","priceCurrency":"USD","availability":"https://schema.org/InStock","validFrom":"2026-01-01T00:00:00Z"},
 "url":"https://www.f1newsletter.com"}
 </script>`;
     }
