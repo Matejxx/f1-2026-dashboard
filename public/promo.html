@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920">
+<title>F1 Newsletter – Promo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  width:1920px;height:1080px;overflow:hidden;
+  background:#ffffff;
+  font-family:'Inter',system-ui,sans-serif;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:32px;
+}
+
+/* ── HEADER ── */
+.promo-header{display:flex;align-items:center;gap:14px;justify-content:center}
+.f1-badge{
+  background:#e10600;color:#fff;
+  font-weight:900;font-style:italic;
+  font-size:36px;letter-spacing:1px;
+  padding:6px 18px;border-radius:7px
+}
+.site-title{font-size:52px;font-weight:800;color:#111;letter-spacing:-.5px}
+.site-com{color:#e10600}
+.tagline{font-size:18px;color:#888;font-weight:400;text-align:center;margin-top:-8px}
+
+/* ── DEVICES ROW ── */
+.devices{display:flex;align-items:flex-end;justify-content:center;gap:56px}
+
+/* ═══════════════ MacBook ═══════════════ */
+.macbook{width:860px;filter:drop-shadow(0 24px 48px rgba(0,0,0,.16))}
+
+.mac-lid{
+  background:linear-gradient(180deg,#d8d8d8 0%,#cacaca 100%);
+  border-radius:14px 14px 0 0;
+  padding:13px 13px 0;
+  border:1.5px solid #b8b8b8;
+  border-bottom:none;
+}
+.mac-screen-wrap{
+  width:100%;height:460px;
+  border-radius:6px;
+  overflow:hidden;
+  background:#0e1117;
+  position:relative;
+}
+.mac-camera-bar{
+  height:24px;background:linear-gradient(180deg,#d0d0d0,#c4c4c4);
+  display:flex;align-items:center;justify-content:center;
+}
+.mac-camera{width:8px;height:8px;border-radius:50%;background:#555}
+.mac-base{
+  background:linear-gradient(180deg,#c8c8c8,#d4d4d4);
+  height:22px;
+  border-radius:0 0 4px 4px;
+  border:1.5px solid #b8b8b8;
+  border-top:none;
+}
+.mac-foot{
+  width:280px;height:14px;
+  background:linear-gradient(180deg,#b8b8b8,#cacaca);
+  margin:0 auto;
+  border-radius:0 0 14px 14px;
+  box-shadow:0 6px 20px rgba(0,0,0,.12);
+}
+
+/* ── Site UI inside MacBook ── */
+.site-header{
+  height:44px;background:#161b22;
+  border-bottom:1px solid #30363d;
+  display:flex;align-items:center;padding:0 14px;gap:10px;
+}
+.s-logo{background:#e10600;color:#fff;font-weight:900;font-style:italic;font-size:13px;padding:2px 7px;border-radius:4px}
+.s-title{font-size:14px;font-weight:700;color:#e6edf3}
+.s-badge{font-size:10px;color:#8b949e;background:#1c2128;border:1px solid #30363d;border-radius:10px;padding:1px 7px}
+.s-ticker{flex:1;overflow:hidden;font-size:11px;color:#8b949e;white-space:nowrap;padding:0 12px}
+.s-tick-item{display:inline;margin-right:8px}
+.s-tick-pos{color:#484f58;margin-right:2px}
+.s-tick-code{font-weight:700;color:#e6edf3;margin-right:2px}
+.s-tick-pts{color:#e10600;font-size:10px}
+.s-next{font-size:11px;color:#8b949e;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.s-dot{width:6px;height:6px;border-radius:50%;background:#3fb950;flex-shrink:0}
+.site-cols{display:flex;height:calc(460px - 44px - 38px);overflow:hidden}
+.col{flex:0 0 172px;border-right:1px solid #30363d;height:100%}
+.col-h{padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.05);position:relative}
+.col-h::before{content:'';position:absolute;inset:0;opacity:.12;background:var(--tc)}
+.col-hn{font-size:11px;font-weight:700;color:#e6edf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;display:flex;align-items:center;gap:5px}
+.col-bar{width:3px;height:12px;border-radius:2px;background:var(--tc);flex-shrink:0}
+.col-pts{font-size:10px;color:#8b949e;background:rgba(255,255,255,.07);padding:1px 5px;border-radius:10px;margin-left:auto;position:relative}
+.col-drv{font-size:9px;color:var(--tc);filter:brightness(1.3);margin-top:4px;position:relative}
+.art{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.04)}
+.art-src{font-size:9px;font-weight:600;color:var(--tc);filter:brightness(1.2)}
+.art-time{font-size:9px;color:#484f58;float:right}
+.art-title{font-size:10.5px;color:#e6edf3;line-height:1.4;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.art-img{width:100%;height:70px;background:#1c2128;border-radius:5px;margin-top:7px;object-fit:cover}
+.site-footer{
+  height:38px;background:#161b22;border-top:1px solid #30363d;
+  display:flex;align-items:center;justify-content:flex-end;
+  padding:0 14px;gap:10px;font-size:11px;color:#484f58;
+}
+.ft-bmc{background:#FFDD00;color:#000;font-size:10px;font-weight:700;padding:4px 10px;border-radius:6px;display:flex;align-items:center;gap:4px}
+.ft-pp{background:#003087;color:#fff;font-size:10px;font-weight:700;padding:4px 10px;border-radius:6px;display:flex;align-items:center;gap:4px}
+
+/* ═══════════════ iPhone ═══════════════ */
+.iphone{
+  width:272px;
+  filter:drop-shadow(0 20px 40px rgba(0,0,0,.2));
+}
+.iphone-body{
+  background:linear-gradient(170deg,#2a2a2c,#1c1c1e);
+  border-radius:46px;
+  padding:14px;
+  border:1.5px solid #3a3a3c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.iphone-screen{
+  background:#0e1117;
+  border-radius:34px;
+  overflow:hidden;
+  height:540px;
+  position:relative;
+}
+.iph-notch{
+  width:96px;height:30px;
+  background:linear-gradient(170deg,#2a2a2c,#1c1c1e);
+  border-radius:0 0 20px 20px;
+  margin:0 auto;
+  position:relative;z-index:5;
+}
+.iph-header{
+  height:38px;background:#161b22;
+  border-bottom:1px solid #30363d;
+  display:flex;align-items:center;padding:0 12px;gap:6px;
+}
+.iph-hbtn{display:flex;flex-direction:column;gap:3px;padding:3px}
+.iph-hbtn span{display:block;width:14px;height:1.5px;background:#8b949e;border-radius:1px}
+.iph-logo{background:#e10600;color:#fff;font-weight:900;font-style:italic;font-size:11px;padding:2px 6px;border-radius:3px}
+.iph-title{font-size:12px;font-weight:700;color:#e6edf3}
+.iph-next{font-size:9px;color:#8b949e;margin-left:auto}
+
+/* drawer overlay */
+.iph-overlay{
+  position:absolute;inset:0;
+  background:rgba(0,0,0,.55);
+  z-index:10;
+}
+.iph-drawer{
+  position:absolute;top:0;left:0;bottom:0;
+  width:85%;
+  background:#161b22;
+  border-right:1px solid #30363d;
+  z-index:20;
+  display:flex;flex-direction:column;
+}
+.drw-hdr{
+  padding:12px 14px;
+  border-bottom:1px solid #30363d;
+  font-size:12px;font-weight:700;color:#e6edf3;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.drw-x{
+  width:24px;height:24px;border-radius:50%;
+  background:#1c2128;border:1px solid #30363d;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:#8b949e;
+}
+.drw-tabs{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid #30363d}
+.drw-tab{flex:1;background:#30363d;border:1px solid #484f58;color:#e6edf3;font-size:10px;font-weight:600;padding:5px;border-radius:5px;text-align:center}
+.drw-tab.off{background:#1c2128;border-color:#30363d;color:#8b949e;font-weight:500}
+.drw-rows{flex:1;overflow:hidden}
+.drw-row{display:flex;align-items:center;gap:7px;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.04);font-size:11px}
+.drp{color:#484f58;width:14px;text-align:right;flex-shrink:0;font-size:10px}
+.drc{color:#e6edf3;font-weight:700;width:30px;flex-shrink:0;font-size:11px}
+.drn{color:#8b949e;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+.drt{font-weight:600;font-size:10px;white-space:nowrap}
+.drpt{color:#e10600;font-weight:700;font-size:11px;flex-shrink:0}
+.iph-home{width:90px;height:4px;background:#444;border-radius:2px;margin:6px auto 4px}
+</style>
+</head>
+<body>
+
+<div class="promo-header">
+  <span class="f1-badge">F1</span>
+  <span class="site-title">Newsletter<span class="site-com">.com</span></span>
+</div>
+<p class="tagline">Live F1 2026 news for all 11 teams — standings, results &amp; race countdown</p>
+
+<div class="devices">
+
+  <!-- ── MacBook ── -->
+  <div class="macbook">
+    <div class="mac-lid">
+      <div class="mac-camera-bar"><div class="mac-camera"></div></div>
+      <div class="mac-screen-wrap">
+
+        <!-- Recreated site UI -->
+        <div class="site-header">
+          <span class="s-logo">F1</span>
+          <span class="s-title">F1 Newsletter</span>
+          <span class="s-badge">2026 Season</span>
+          <div class="s-ticker">
+            <span class="s-tick-item"><span class="s-tick-pos">1.</span><span class="s-tick-code">ANT</span><span class="s-tick-pts">131</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">2.</span><span class="s-tick-code">RUS</span><span class="s-tick-pts">88</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">3.</span><span class="s-tick-code">LEC</span><span class="s-tick-pts">75</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">4.</span><span class="s-tick-code">HAM</span><span class="s-tick-pts">72</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">5.</span><span class="s-tick-code">NOR</span><span class="s-tick-pts">58</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">6.</span><span class="s-tick-code">PIA</span><span class="s-tick-pts">48</span></span>
+            <span class="s-tick-item"><span class="s-tick-pos">7.</span><span class="s-tick-code">VER</span><span class="s-tick-pts">43</span></span>
+          </div>
+          <div class="s-next"><span class="s-dot"></span>FP1 Monaco — 6d 20h &nbsp;·&nbsp; Next refresh in 14:37</div>
+        </div>
+
+        <div class="site-cols">
+          <!-- Mercedes -->
+          <div class="col" style="--tc:#27F4D2">
+            <div class="col-h"><div class="col-hn"><div class="col-bar"></div>Mercedes-AMG<span class="col-pts">219 pts</span></div><div class="col-drv">Russell · Antonelli</div></div>
+            <div class="art"><span class="art-src">Crash.net</span><span class="art-time">now</span><div class="art-title">Who is George Russell's girlfriend? Everything to know about Carmen Montero Mundt</div></div>
+            <div class="art"><span class="art-src">Motorsport</span><span class="art-time">2h</span><div class="art-title">"Trust us to race each other" – The message George Russell and Kimi Antonelli had for Mercedes</div><div class="art-img" style="background:linear-gradient(135deg,#1a2a3a,#0e1117)"></div></div>
+            <div class="art"><span class="art-src">F1 Technical</span><span class="art-time">2h</span><div class="art-title">Antonelli reflects on "so difficult" conditions and McLaren's intermediates gamble</div></div>
+          </div>
+          <!-- Ferrari -->
+          <div class="col" style="--tc:#E8002D">
+            <div class="col-h"><div class="col-hn"><div class="col-bar"></div>Scuderia Ferrari<span class="col-pts">147 pts</span></div><div class="col-drv">Leclerc · Hamilton</div></div>
+            <div class="art"><span class="art-src">Crash.net</span><span class="art-time">now</span><div class="art-title">'Massively down' - Lewis Hamilton details worrying Ferrari power deficit to F1 benchmark Mercedes</div><div class="art-img" style="background:linear-gradient(135deg,#3a0e0e,#1a0505)"></div></div>
+            <div class="art"><span class="art-src">The Race</span><span class="art-time">8h</span><div class="art-title">Hamilton's big Ferrari 'breakthrough' explained</div></div>
+            <div class="art"><span class="art-src">F1 Technical</span><span class="art-time">9h</span><div class="art-title">Hamilton eyes simulator correlation work after Ferrari breakthrough in Montreal</div></div>
+          </div>
+          <!-- McLaren -->
+          <div class="col" style="--tc:#FF8000">
+            <div class="col-h"><div class="col-hn"><div class="col-bar"></div>McLaren<span class="col-pts">106 pts</span></div><div class="col-drv">Norris · Piastri</div></div>
+            <div class="art"><span class="art-src">MotorsportWeek</span><span class="art-time">1h</span><div class="art-title">Leonardo Fornaroli completes McLaren TPC test in Austin</div></div>
+            <div class="art"><span class="art-src">Motorsport</span><span class="art-time">9h</span><div class="art-title">F2 champion Leo Fornaroli tests McLaren F1 car again</div><div class="art-img" style="background:linear-gradient(135deg,#2a1a00,#1a0e00)"></div></div>
+          </div>
+          <!-- Red Bull -->
+          <div class="col" style="--tc:#3671C6">
+            <div class="col-h"><div class="col-hn"><div class="col-bar"></div>Red Bull Racing<span class="col-pts">57 pts</span></div><div class="col-drv">Verstappen · Hadjar</div></div>
+            <div class="art"><span class="art-src">Motorsport</span><span class="art-time">1h</span><div class="art-title">Max Verstappen reveals why daughter will not be in F1 paddock yet as he opens up on parenthood</div></div>
+            <div class="art"><span class="art-src">GPblog</span><span class="art-time">2h</span><div class="art-title">Steiner jokes Verstappen would have labelled 2026 rules 'best regs ever' with Canada win</div></div>
+            <div class="art"><span class="art-src">MotorsportWeek</span><span class="art-time">2h</span><div class="art-title">Max Verstappen reveals possible Daytona 2027 entry</div></div>
+          </div>
+          <!-- Alpine -->
+          <div class="col" style="--tc:#0090FF">
+            <div class="col-h"><div class="col-hn"><div class="col-bar"></div>Alpine F1<span class="col-pts">35 pts</span></div><div class="col-drv">Gasly · Colapinto</div></div>
+            <div class="art"><span class="art-src">grandprix247</span><span class="art-time">18h</span><div class="art-title">Alpine have 'a lot of work ahead' despite 'fantastic' Canada</div></div>
+            <div class="art"><span class="art-src">The Race</span><span class="art-time">22h</span><div class="art-title">Is the Race ready to act if Verstappen joins Mercedes</div></div>
+            <div class="art"><span class="art-src">F1 Technical</span><span class="art-time">1d</span><div class="art-title">All the ways $150 million Gucci deal changes Alpine's F1 future</div></div>
+          </div>
+        </div>
+
+        <div class="site-footer">
+          <span>online.easysolutions@gmail.com</span>
+          <span>Support this project</span>
+          <span class="ft-pp">PayPal</span>
+          <span class="ft-bmc">Buy me a coffee</span>
+        </div>
+
+      </div><!-- mac-screen-wrap -->
+    </div><!-- mac-lid -->
+    <div class="mac-base"></div>
+    <div class="mac-foot"></div>
+  </div><!-- macbook -->
+
+  <!-- ── iPhone ── -->
+  <div class="iphone">
+    <div class="iphone-body">
+      <div class="iphone-screen">
+        <div class="iph-notch"></div>
+
+        <!-- header -->
+        <div class="iph-header">
+          <div class="iph-hbtn"><span></span><span></span><span></span></div>
+          <span class="iph-logo">F1</span>
+          <span class="iph-title">F1 Newsletter</span>
+          <span class="iph-next">FP1 Monaco — 6d</span>
+        </div>
+
+        <!-- dark overlay -->
+        <div class="iph-overlay"></div>
+
+        <!-- drawer -->
+        <div class="iph-drawer">
+          <div class="drw-hdr">
+            Standings 2026
+            <div class="drw-x">✕</div>
+          </div>
+          <div class="drw-tabs">
+            <div class="drw-tab">Drivers</div>
+            <div class="drw-tab off">Constructors</div>
+          </div>
+          <div class="drw-rows">
+            <div class="drw-row"><span class="drp">1</span><span class="drc">ANT</span><span class="drn">A.K. Antonelli</span><span class="drt" style="color:#27F4D2">Mercedes</span><span class="drpt">131</span></div>
+            <div class="drw-row"><span class="drp">2</span><span class="drc">RUS</span><span class="drn">George Russell</span><span class="drt" style="color:#27F4D2">Mercedes</span><span class="drpt">88</span></div>
+            <div class="drw-row"><span class="drp">3</span><span class="drc">LEC</span><span class="drn">Charles Leclerc</span><span class="drt" style="color:#E8002D">Ferrari</span><span class="drpt">75</span></div>
+            <div class="drw-row"><span class="drp">4</span><span class="drc">HAM</span><span class="drn">Lewis Hamilton</span><span class="drt" style="color:#E8002D">Ferrari</span><span class="drpt">72</span></div>
+            <div class="drw-row"><span class="drp">5</span><span class="drc">NOR</span><span class="drn">Lando Norris</span><span class="drt" style="color:#FF8000">McLaren</span><span class="drpt">58</span></div>
+            <div class="drw-row"><span class="drp">6</span><span class="drc">PIA</span><span class="drn">Oscar Piastri</span><span class="drt" style="color:#FF8000">McLaren</span><span class="drpt">48</span></div>
+            <div class="drw-row"><span class="drp">7</span><span class="drc">VER</span><span class="drn">Max Verstappen</span><span class="drt" style="color:#3671C6">Red Bull</span><span class="drpt">43</span></div>
+            <div class="drw-row"><span class="drp">8</span><span class="drc">GAS</span><span class="drn">Pierre Gasly</span><span class="drt" style="color:#0090FF">Alpine</span><span class="drpt">20</span></div>
+            <div class="drw-row"><span class="drp">9</span><span class="drc">BEA</span><span class="drn">Oliver Bearman</span><span class="drt" style="color:#B6BABD">Haas</span><span class="drpt">18</span></div>
+            <div class="drw-row"><span class="drp">10</span><span class="drc">LAW</span><span class="drn">Liam Lawson</span><span class="drt" style="color:#5E67D2">Racing Bulls</span><span class="drpt">16</span></div>
+            <div class="drw-row"><span class="drp">11</span><span class="drc">COL</span><span class="drn">Franco Colapinto</span><span class="drt" style="color:#0090FF">Alpine</span><span class="drpt">15</span></div>
+            <div class="drw-row"><span class="drp">12</span><span class="drc">HAD</span><span class="drn">Isack Hadjar</span><span class="drt" style="color:#3671C6">Red Bull</span><span class="drpt">14</span></div>
+          </div>
+        </div>
+
+      </div><!-- iphone-screen -->
+      <div class="iph-home"></div>
+    </div><!-- iphone-body -->
+  </div><!-- iphone -->
+
+</div><!-- devices -->
+
+</body>
+</html>

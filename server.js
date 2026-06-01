@@ -467,33 +467,80 @@ async function getHtml() {
   return htmlTemplate;
 }
 
-// Serve index.html with dynamic JSON-LD injected
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Build noscript article list for Google (SSR SEO)
+function buildSSRArticles(newsData) {
+  if (!newsData) return '';
+  let html = '<noscript><div id="f1-seo-content">\n';
+
+  for (const team of newsData.teams) {
+    const arts = (newsData.news[team.id] || []).slice(0, 15);
+    if (!arts.length) continue;
+    html += `<section>\n<h2>F1 2026 ${escapeHtml(team.name)} Latest News</h2>\n<ul>\n`;
+    for (const a of arts) {
+      html += `<li><a href="${escapeHtml(a.link)}" rel="noopener">${escapeHtml(a.title)}</a></li>\n`;
+    }
+    html += '</ul>\n</section>\n';
+  }
+  html += '</div></noscript>';
+  return html;
+}
+
+// Build ItemList JSON-LD for top articles (Google Top Stories eligibility)
+function buildItemListLd(newsData) {
+  if (!newsData) return '';
+  const items = [];
+  let pos = 1;
+  for (const team of newsData.teams) {
+    for (const a of (newsData.news[team.id] || []).slice(0, 3)) {
+      items.push({
+        '@type': 'ListItem',
+        position: pos++,
+        item: {
+          '@type': 'Article',
+          headline: a.title,
+          url: a.link,
+          datePublished: a.published,
+          publisher: { '@type': 'Organization', name: a.source }
+        }
+      });
+      if (pos > 33) break;
+    }
+    if (pos > 33) break;
+  }
+  return `<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"ItemList","name":"F1 2026 Latest News","description":"Latest Formula 1 2026 news for all teams","url":"https://www.f1newsletter.com","numberOfItems":${items.length},"itemListElement":${JSON.stringify(items)}}
+</script>`;
+}
+
+// Serve index.html with dynamic JSON-LD + SSR articles injected
 app.get('/', async (req, res) => {
   try {
     const [html, nextSession] = await Promise.all([getHtml(), fetchNextSession().catch(() => null)]);
 
+    // SportsEvent JSON-LD (next race)
     let dynamicLd = '';
     if (nextSession?.session) {
       const gpName = nextSession.gp.replace(' GP', ' Grand Prix');
       dynamicLd = `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SportsEvent",
-  "name": "Formula 1 ${gpName} 2026",
-  "description": "Formula 1 2026 ${gpName} — ${nextSession.session} starts ${new Date(nextSession.startISO).toUTCString()}",
-  "startDate": "${nextSession.startISO}",
-  "endDate": "${nextSession.endISO}",
-  "sport": "Motorsport",
-  "location": { "@type": "Place", "name": "${escapeJson(nextSession.location || nextSession.gp)}" },
-  "organizer": { "@type": "Organization", "name": "Formula 1", "url": "https://www.formula1.com" },
-  "url": "https://www.f1newsletter.com"
-}
+{"@context":"https://schema.org","@type":"SportsEvent","name":"Formula 1 ${gpName} 2026","startDate":"${nextSession.startISO}","endDate":"${nextSession.endISO}","sport":"Motorsport","location":{"@type":"Place","name":"${escapeJson(nextSession.location || nextSession.gp)}"},"organizer":{"@type":"Organization","name":"Formula 1","url":"https://www.formula1.com"},"url":"https://www.f1newsletter.com"}
 </script>`;
     }
 
-    const output = html.replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd);
+    // ItemList JSON-LD + noscript article list (uses cache if warm)
+    const newsData = cache.data || null;
+    const itemListLd  = buildItemListLd(newsData);
+    const ssrArticles = buildSSRArticles(newsData);
+
+    let output = html
+      .replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd + '\n  ' + itemListLd)
+      .replace('<!-- SSR_ARTICLES -->', ssrArticles);
+
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=300'); // 5 min cache
+    res.setHeader('Cache-Control', 'public, max-age=300');
     res.send(output);
   } catch (err) {
     res.sendFile(HTML_PATH);
@@ -501,7 +548,7 @@ app.get('/', async (req, res) => {
 });
 
 function escapeJson(str) {
-  return String(str).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  return String(str).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
 }
 
 app.use(express.static(path.join(__dirname, 'public')));
