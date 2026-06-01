@@ -18,47 +18,63 @@ async function loadCalendar() {
   return calCache;
 }
 
-function createCalPopup(data, anchorEl) {
-  if (calPopup) calPopup.remove();
-  const popup = document.createElement('div');
-  popup.className = 'cal-popup';
+let calOverlay = null;
+
+function buildCalRows(data) {
   const now = new Date();
   const nextIdx = data.races.findIndex(r => r.fp1 && new Date(r.fp1) > now);
-  popup.innerHTML = `<div class="cal-title">F1 2026 Calendar</div>` +
-    data.races.map((r, i) => {
-      const isNext = i === nextIdx;
-      const isPast = r.past && !isNext;
-      const cls = isNext ? 'next' : isPast ? 'past' : '';
-      const sprint = `<span class="cal-sprint">${r.sprint ? 'Sprint' : ''}</span>`;
-      return `<div class="cal-row ${cls}">
-        <span class="cal-round">${r.round}</span>
-        <span class="cal-name">${r.name} GP</span>
-        ${sprint}
-        <span class="cal-date">${formatRaceDate(r.gp)}</span>
-      </div>`;
-    }).join('');
+  return data.races.map((r, i) => {
+    const isNext = i === nextIdx;
+    const cls = isNext ? 'next' : '';
+    const sprint = `<span class="cal-sprint">${r.sprint ? 'Sprint' : ''}</span>`;
+    return `<div class="cal-row ${cls}">
+      <span class="cal-round">${r.round}</span>
+      <span class="cal-name">${r.name} GP</span>
+      ${sprint}
+      <span class="cal-date">${formatRaceDate(r.gp)}</span>
+    </div>`;
+  }).join('');
+}
+
+function createCalPopup(data) {
+  closeCalPopup();
+
+  // Overlay (blur background, blocks clicks to content below)
+  const overlay = document.createElement('div');
+  overlay.className = 'cal-overlay';
+  overlay.addEventListener('click', closeCalPopup);
+  document.body.appendChild(overlay);
+  calOverlay = overlay;
+
+  // Drawer
+  const popup = document.createElement('div');
+  popup.className = 'cal-popup';
+  popup.innerHTML = `
+    <div class="cal-drawer-header">
+      <span>F1 2026 Calendar</span>
+      <button class="cal-drawer-close" aria-label="Close">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="cal-body">${buildCalRows(data)}</div>`;
+
+  popup.querySelector('.cal-drawer-close').addEventListener('click', closeCalPopup);
   document.body.appendChild(popup);
-  const rect = anchorEl.getBoundingClientRect();
-  if (window.innerWidth <= 768) {
-    // Mobile: full-width, below header
-    popup.style.top   = `${rect.bottom + 6}px`;
-    popup.style.left  = '8px';
-    popup.style.right = '8px';
-    popup.style.minWidth = 'unset';
-  } else {
-    // Desktop: positioned near anchor
-    const pw = popup.offsetWidth || 260;
-    const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
-    popup.style.top  = `${rect.bottom + 8}px`;
-    popup.style.left = `${left}px`;
-  }
   calPopup = popup;
-  popup.addEventListener('mouseenter', () => clearTimeout(calHideTimer));
-  popup.addEventListener('mouseleave', hideCalPopup);
+  document.body.style.overflow = 'hidden';
+}
+
+function closeCalPopup() {
+  clearTimeout(calHideTimer);
+  if (calPopup)   { calPopup.remove();   calPopup   = null; }
+  if (calOverlay) { calOverlay.remove(); calOverlay = null; }
+  document.body.style.overflow = '';
 }
 
 function hideCalPopup() {
-  calHideTimer = setTimeout(() => { if (calPopup) { calPopup.remove(); calPopup = null; } }, 200);
+  calHideTimer = setTimeout(closeCalPopup, 150);
 }
 
 (function initCalHover() {
@@ -70,24 +86,18 @@ function hideCalPopup() {
   el.addEventListener('mouseenter', async () => {
     clearTimeout(calHideTimer);
     const data = await loadCalendar();
-    if (data.races?.length) createCalPopup(data, el);
+    if (data.races?.length) createCalPopup(data);
   });
-  el.addEventListener('mouseleave', hideCalPopup);
+  el.addEventListener('mouseleave', () => {
+    if (window.innerWidth > 768) hideCalPopup();
+  });
 
-  // Mobile: click/tap toggle
+  // All screens: click/tap toggle
   el.addEventListener('click', async (e) => {
-    if (window.innerWidth > 768) return; // desktop uses hover
     e.stopPropagation();
-    if (calPopup) { hideCalPopup(); return; }
+    if (calPopup) { closeCalPopup(); return; }
     const data = await loadCalendar();
-    if (data.races?.length) createCalPopup(data, el);
-  });
-
-  // Close on outside click (mobile)
-  document.addEventListener('click', (e) => {
-    if (calPopup && !calPopup.contains(e.target) && e.target !== el) {
-      hideCalPopup();
-    }
+    if (data.races?.length) createCalPopup(data);
   });
 })();
 
