@@ -1,3 +1,73 @@
+// ── CALENDAR POPUP ON HOVER ───────────────────────────────────────────────────
+let calCache = null;
+let calPopup = null;
+let calHideTimer = null;
+
+function formatRaceDate(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+async function loadCalendar() {
+  if (calCache) return calCache;
+  try {
+    const res = await fetch('/api/calendar');
+    calCache = await res.json();
+  } catch (_) { calCache = { races: [] }; }
+  return calCache;
+}
+
+function createCalPopup(data, anchorEl) {
+  if (calPopup) calPopup.remove();
+  const popup = document.createElement('div');
+  popup.className = 'cal-popup';
+  const now = new Date();
+  const nextIdx = data.races.findIndex(r => r.fp1 && new Date(r.fp1) > now);
+  popup.innerHTML = `<div class="cal-title">F1 2026 Calendar</div>` +
+    data.races.map((r, i) => {
+      const isNext = i === nextIdx;
+      const isPast = r.past && !isNext;
+      const cls = isNext ? 'next' : isPast ? 'past' : '';
+      const sprint = r.sprint ? `<span class="cal-sprint">S</span>` : '';
+      return `<div class="cal-row ${cls}">
+        <span class="cal-round">${r.round}</span>
+        <span class="cal-name">${r.name}</span>
+        ${sprint}
+        <span class="cal-date">${formatRaceDate(r.gp)}</span>
+      </div>`;
+    }).join('');
+  document.body.appendChild(popup);
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = popup.offsetWidth || 260;
+  const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
+  popup.style.top  = `${rect.bottom + 8}px`;
+  popup.style.left = `${left}px`;
+  if (nextIdx >= 0) {
+    const rows = popup.querySelectorAll('.cal-row');
+    if (rows[nextIdx]) setTimeout(() => rows[nextIdx].scrollIntoView({ block: 'center' }), 50);
+  }
+  calPopup = popup;
+  popup.addEventListener('mouseenter', () => clearTimeout(calHideTimer));
+  popup.addEventListener('mouseleave', hideCalPopup);
+}
+
+function hideCalPopup() {
+  calHideTimer = setTimeout(() => { if (calPopup) { calPopup.remove(); calPopup = null; } }, 200);
+}
+
+(function initCalHover() {
+  const el = document.getElementById('nextSession');
+  if (!el) return;
+  el.style.cursor = 'default';
+  el.addEventListener('mouseenter', async () => {
+    clearTimeout(calHideTimer);
+    const data = await loadCalendar();
+    if (data.races?.length) createCalPopup(data, el);
+  });
+  el.addEventListener('mouseleave', hideCalPopup);
+})();
+
 // ── UUID TOKEN (anti-spam) ────────────────────────────────────────────────────
 function getToken() {
   let t = localStorage.getItem('f1nl_token');

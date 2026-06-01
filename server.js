@@ -324,6 +324,34 @@ app.get('/api/next-session', async (req, res) => {
   }
 });
 
+// ── CALENDAR ─────────────────────────────────────────────────────────────────
+
+app.get('/api/calendar', async (req, res) => {
+  try {
+    if (!calendarCache.data) await fetchNextSession();
+    const races = calendarCache.data?.races || [];
+    const now = new Date();
+    const formatted = races.map(r => {
+      const gpDate = r.sessions.gp ? new Date(r.sessions.gp) : null;
+      const fp1Date = r.sessions.fp1 ? new Date(r.sessions.fp1) : null;
+      const isSprint = !!(r.sessions.sprint);
+      return {
+        round: r.round,
+        name: r.name,
+        location: r.location || '',
+        fp1: r.sessions.fp1 || null,
+        gp: r.sessions.gp || null,
+        sprint: isSprint,
+        past: gpDate ? gpDate < now : false,
+        upcoming: fp1Date ? fp1Date > now : false
+      };
+    });
+    res.json({ races: formatted, season: 2026 });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not fetch calendar' });
+  }
+});
+
 // ── STANDINGS ────────────────────────────────────────────────────────────────
 
 let standingsCache = { data: null, timestamp: 0 };

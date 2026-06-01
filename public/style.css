@@ -465,6 +465,85 @@ h1 {
 .skel-line.tall  { height: 13px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
+/* ── CALENDAR TOOLTIP ───────────────────────────────── */
+.cal-popup {
+  position: fixed;
+  z-index: 500;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 0;
+  min-width: 260px;
+  max-height: 520px;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  animation: cal-in .15s ease;
+}
+@keyframes cal-in {
+  from { opacity:0; transform:translateY(-6px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.cal-popup::-webkit-scrollbar { width: 4px; }
+.cal-popup::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.cal-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 4px 14px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.cal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  transition: background .1s;
+}
+.cal-row:hover { background: rgba(255,255,255,.04); }
+
+.cal-row.past   { opacity: .38; }
+.cal-row.next   { background: rgba(225,6,0,.08); border-left: 2px solid #e10600; padding-left: 12px; }
+
+.cal-round {
+  font-size: 10px;
+  color: var(--text-dim);
+  width: 20px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.cal-name {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-row.past .cal-name { text-decoration: line-through; color: var(--text-dim); }
+.cal-row.next .cal-name { color: #fff; font-weight: 600; }
+
+.cal-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cal-row.next .cal-date { color: #e10600; font-weight: 600; }
+.cal-sprint {
+  font-size: 9px;
+  color: #e3b341;
+  background: rgba(227,179,65,.12);
+  border-radius: 3px;
+  padding: 1px 4px;
+  flex-shrink: 0;
+}
+
 /* ── FOOTER ──────────────────────────────────────────── */
 .footer {
   height: var(--footer-h);
