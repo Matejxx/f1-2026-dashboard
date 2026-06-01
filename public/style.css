@@ -122,6 +122,13 @@ h1 {
 }
 
 /* ── NEXT SESSION ────────────────────────────────────── */
+.ns-badge {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 2px 8px;
+}
+
 .next-session {
   display: flex;
   align-items: center;
