@@ -43,10 +43,6 @@ function createCalPopup(data, anchorEl) {
   const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
   popup.style.top  = `${rect.bottom + 8}px`;
   popup.style.left = `${left}px`;
-  if (nextIdx >= 0) {
-    const rows = popup.querySelectorAll('.cal-row');
-    if (rows[nextIdx]) setTimeout(() => rows[nextIdx].scrollIntoView({ block: 'center' }), 50);
-  }
   calPopup = popup;
   popup.addEventListener('mouseenter', () => clearTimeout(calHideTimer));
   popup.addEventListener('mouseleave', hideCalPopup);
