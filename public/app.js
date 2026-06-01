@@ -29,7 +29,7 @@ function createCalPopup(data, anchorEl) {
       const isNext = i === nextIdx;
       const isPast = r.past && !isNext;
       const cls = isNext ? 'next' : isPast ? 'past' : '';
-      const sprint = r.sprint ? `<span class="cal-sprint">S</span>` : '';
+      const sprint = r.sprint ? `<span class="cal-sprint">Sprint</span>` : '';
       return `<div class="cal-row ${cls}">
         <span class="cal-round">${r.round}</span>
         <span class="cal-name">${r.name} GP</span>
