@@ -733,6 +733,47 @@ function buildSSRStandings(data) {
   return html;
 }
 
+// Build SSR calendar noscript + JSON-LD for upcoming races
+function buildSSRCalendar() {
+  if (!calendarCache.data?.races) return '';
+  const now = new Date();
+  const upcoming = calendarCache.data.races.filter(r => r.sessions.gp && new Date(r.sessions.gp) > now);
+  if (!upcoming.length) return '';
+
+  // Noscript list
+  let noscript = '<noscript><section id="f1-calendar-seo"><h2>F1 2026 Race Calendar — Upcoming Grand Prix</h2><ol>\n';
+  for (const r of upcoming) {
+    const gp = new Date(r.sessions.gp);
+    const dateStr = gp.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    noscript += `<li>${escapeHtml(r.name)} Grand Prix 2026 — ${escapeHtml(r.location || '')} — ${dateStr}</li>\n`;
+  }
+  noscript += '</ol></section></noscript>';
+
+  // JSON-LD ItemList of upcoming events
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'F1 2026 Grand Prix Calendar',
+    description: 'Upcoming Formula 1 2026 Grand Prix race schedule',
+    url: 'https://www.f1newsletter.com',
+    numberOfItems: upcoming.length,
+    itemListElement: upcoming.map((r, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'SportsEvent',
+        name: `${r.name} Grand Prix 2026`,
+        startDate: r.sessions.gp,
+        sport: 'Motorsport',
+        location: { '@type': 'Place', name: r.location || r.name },
+        url: 'https://www.f1newsletter.com'
+      }
+    }))
+  };
+
+  return noscript + `\n<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
+}
+
 // Serve index.html with dynamic JSON-LD + SSR articles injected
 app.get('/', async (req, res) => {
   try {
@@ -781,6 +822,7 @@ app.get('/', async (req, res) => {
     // SSR noscript content
     const ssrArticles  = buildSSRArticles(newsData);
     const ssrStandings = buildSSRStandings(standData);
+    const ssrCalendar  = buildSSRCalendar();
 
     // Dynamic title + description
     const dynTitle = escapeHtml(buildDynamicTitle(nextSession, newsData, standData));
@@ -798,7 +840,7 @@ app.get('/', async (req, res) => {
       .replace('<!-- Dynamic JSON-LD (next race) injected by server -->',
         [dynamicLd, itemListLd, standingsLd, faqLd].filter(Boolean).join('\n  '))
       // SSR noscript content
-      .replace('<!-- SSR_ARTICLES -->', h1Block + ssrArticles + ssrStandings);
+      .replace('<!-- SSR_ARTICLES -->', h1Block + ssrArticles + ssrStandings + ssrCalendar);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
