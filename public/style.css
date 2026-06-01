@@ -510,7 +510,7 @@ h1 {
 
 .cal-round {
   font-size: 10px;
-  color: var(--text-dim);
+  color: var(--text-muted);
   width: 20px;
   text-align: right;
   flex-shrink: 0;
