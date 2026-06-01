@@ -511,10 +511,12 @@ function buildDynamicTitle(nextSession, newsData, standingsData) {
     parts.push('F1 2026');
   }
 
-  // Part 2: ONE latest headline from the championship-leading team
+  // Part 2: latest headline from a random team out of top 4 constructors
   if (newsData && standingsData?.constructors?.length) {
-    const topTeamId = findTeamId(standingsData.constructors[0].name);
-    const art = topTeamId && (newsData.news[topTeamId] || [])[0];
+    const top4 = standingsData.constructors.slice(0, 4);
+    const picked = top4[Math.floor(Math.random() * top4.length)];
+    const id = findTeamId(picked?.name);
+    const art = id && (newsData.news[id] || [])[0];
     if (art) parts.push(trunc(art.title, 60));
   }
 
