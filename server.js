@@ -1,8 +1,10 @@
-const express = require('express');
-const RSSParser = require('rss-parser');
-const path = require('path');
+const express     = require('express');
+const RSSParser   = require('rss-parser');
+const path        = require('path');
+const compression = require('compression');
 
 const app = express();
+app.use(compression()); // gzip všetky odpovede
 app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
@@ -471,6 +473,131 @@ function escapeHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// Map constructor names (Jolpica) → team IDs
+const CON_TO_ID = {
+  'Red Bull':'redbull','Ferrari':'ferrari','Mercedes':'mercedes',
+  'McLaren':'mclaren','Aston Martin':'astonmartin','Alpine F1 Team':'alpine',
+  'Williams':'williams','Haas F1 Team':'haas','Audi':'audi',
+  'RB F1 Team':'racingbulls','Cadillac F1 Team':'cadillac','Cadillac':'cadillac'
+};
+
+function findTeamId(constructorName) {
+  if (!constructorName) return null;
+  if (CON_TO_ID[constructorName]) return CON_TO_ID[constructorName];
+  const n = constructorName.toLowerCase();
+  for (const [k, v] of Object.entries(CON_TO_ID)) {
+    if (n.includes(k.toLowerCase()) || k.toLowerCase().includes(n)) return v;
+  }
+  return null;
+}
+
+function trunc(str, len) {
+  return str.length > len ? str.slice(0, len - 1) + '…' : str;
+}
+
+// ── DYNAMIC TITLE & DESCRIPTION ───────────────────────────────────────────────
+function buildDynamicTitle(nextSession, newsData, standingsData) {
+  const parts = [];
+
+  // Part 1: next session countdown
+  if (nextSession?.session) {
+    const ms = new Date(nextSession.startISO) - Date.now();
+    if (ms < 0) {
+      parts.push(`${nextSession.session} ${nextSession.gp} 🔴 LIVE`);
+    } else {
+      const d = Math.floor(ms / 86400000);
+      const h = Math.floor((ms % 86400000) / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      const timeStr = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+      parts.push(`${nextSession.session} ${nextSession.gp} — ${timeStr}`);
+    }
+  }
+
+  // Part 2: top headline from each of the top 3 teams
+  if (newsData && standingsData?.constructors?.length) {
+    const headlines = [];
+    for (const con of standingsData.constructors.slice(0, 3)) {
+      const id = findTeamId(con.name);
+      if (!id) continue;
+      const art = (newsData.news[id] || [])[0];
+      if (art) headlines.push(trunc(art.title, 45));
+    }
+    if (headlines.length) parts.push(headlines.join(' · '));
+  }
+
+  parts.push('F1Newsletter.com');
+  return parts.join(' | ');
+}
+
+function buildDynamicDesc(nextSession, newsData, standingsData) {
+  let desc = '';
+
+  if (standingsData?.drivers?.[0]) {
+    const d = standingsData.drivers[0];
+    desc += `F1 2026 championship leader: ${d.name} (${d.points} pts, ${d.constructor || 'F1'}). `;
+  }
+  if (nextSession?.session) {
+    desc += `Next: ${nextSession.session} in ${nextSession.gp}. `;
+  }
+
+  // Add 1-2 short headlines
+  if (newsData && standingsData?.constructors) {
+    const snippets = [];
+    for (const con of (standingsData.constructors || []).slice(0, 2)) {
+      const id = findTeamId(con.name);
+      const art = id && (newsData.news[id] || [])[0];
+      if (art) snippets.push(trunc(art.title, 60));
+    }
+    if (snippets.length) desc += snippets.join(' | ') + ' ';
+  }
+
+  desc += '— Updated every 15 minutes.';
+  return desc.slice(0, 200);
+}
+
+// ── FAQ JSON-LD ───────────────────────────────────────────────────────────────
+function buildFaqLd(nextSession, standingsData) {
+  const faqs = [];
+
+  if (standingsData?.drivers?.[0]) {
+    const d = standingsData.drivers[0];
+    faqs.push({
+      q: 'Who leads the F1 2026 Driver Championship?',
+      a: `${d.name} leads the 2026 Formula 1 Driver Championship with ${d.points} points, driving for ${d.constructor || 'his team'}.`
+    });
+  }
+  if (standingsData?.constructors?.[0]) {
+    const c = standingsData.constructors[0];
+    faqs.push({
+      q: 'Who leads the F1 2026 Constructor Championship?',
+      a: `${c.name} leads the 2026 Formula 1 Constructor Championship with ${c.points} points.`
+    });
+  }
+  if (nextSession?.session) {
+    const dt = new Date(nextSession.startISO).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    faqs.push({
+      q: 'When is the next Formula 1 2026 race?',
+      a: `The next F1 2026 event is ${nextSession.session} at the ${nextSession.gp} on ${dt}.`
+    });
+  }
+  faqs.push({
+    q: 'Where can I follow F1 2026 news live?',
+    a: 'F1Newsletter.com aggregates live Formula 1 2026 news for all 11 teams — Red Bull, Ferrari, Mercedes, McLaren, Alpine, Aston Martin, Williams, Haas, Audi, Racing Bulls and Cadillac — updated every 15 minutes.'
+  });
+
+  if (!faqs.length) return '';
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map(f => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a }
+    }))
+  };
+  return `<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
+}
+
 // Build noscript article list for Google (SSR SEO)
 function buildSSRArticles(newsData) {
   if (!newsData) return '';
@@ -619,17 +746,36 @@ app.get('/', async (req, res) => {
 </script>`;
     }
 
-    // ItemList JSON-LD + noscript article list (uses cache if warm)
-    const newsData     = cache.data || null;
+    // All dynamic data from caches
+    const newsData     = cache.data         || null;
     const standData    = standingsCache.data || null;
+
+    // JSON-LD blocks
     const itemListLd   = buildItemListLd(newsData);
     const standingsLd  = buildStandingsLd(standData);
+    const faqLd        = buildFaqLd(nextSession, standData);
+
+    // SSR noscript content
     const ssrArticles  = buildSSRArticles(newsData);
     const ssrStandings = buildSSRStandings(standData);
 
+    // Dynamic title + description
+    const dynTitle = escapeHtml(buildDynamicTitle(nextSession, newsData, standData));
+    const dynDesc  = escapeHtml(buildDynamicDesc(nextSession, newsData, standData));
+
+    // H1 for noscript (SEO hygiene)
+    const h1Block = `<noscript><p>F1 2026 News Dashboard — Live Formula 1 news, standings and race countdown for all 11 teams. Updated every 15 minutes.</p></noscript>`;
+
     let output = html
-      .replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd + '\n  ' + itemListLd + '\n  ' + standingsLd)
-      .replace('<!-- SSR_ARTICLES -->', ssrArticles + ssrStandings);
+      // Replace <title>
+      .replace(/<title>[^<]*<\/title>/, `<title>${dynTitle}</title>`)
+      // Replace meta description
+      .replace(/(<meta name="description" content=")[^"]*(")/,  `$1${dynDesc}$2`)
+      // Inject JSON-LD blocks
+      .replace('<!-- Dynamic JSON-LD (next race) injected by server -->',
+        [dynamicLd, itemListLd, standingsLd, faqLd].filter(Boolean).join('\n  '))
+      // SSR noscript content
+      .replace('<!-- SSR_ARTICLES -->', h1Block + ssrArticles + ssrStandings);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
