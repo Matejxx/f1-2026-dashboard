@@ -25,9 +25,8 @@ function buildCalRows(data) {
   const nextIdx = data.races.findIndex(r => r.fp1 && new Date(r.fp1) > now);
   return data.races.map((r, i) => {
     const isNext = i === nextIdx;
-    const cls = isNext ? 'next' : '';
     const sprint = `<span class="cal-sprint">${r.sprint ? 'Sprint' : ''}</span>`;
-    return `<div class="cal-row ${cls}">
+    return `<div class="cal-row ${isNext ? 'next' : ''}">
       <span class="cal-round">${r.round}</span>
       <span class="cal-name">${r.name} GP</span>
       ${sprint}
@@ -36,17 +35,36 @@ function buildCalRows(data) {
   }).join('');
 }
 
-function createCalPopup(data) {
+// ── DESKTOP: floating popup near anchor ──────────────────────────────────────
+function createCalDesktop(data, anchorEl) {
+  closeCalPopup();
+  const popup = document.createElement('div');
+  popup.className = 'cal-popup cal-popup--desktop';
+  popup.innerHTML = `<div class="cal-body">${buildCalRows(data)}</div>`;
+  document.body.appendChild(popup);
+  calPopup = popup;
+
+  // Position below + right-aligned to anchor
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = popup.offsetWidth || 290;
+  const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
+  popup.style.top  = `${rect.bottom + 8}px`;
+  popup.style.left = `${left}px`;
+
+  popup.addEventListener('mouseenter', () => clearTimeout(calHideTimer));
+  popup.addEventListener('mouseleave', hideCalPopup);
+}
+
+// ── MOBILE: right-side drawer with overlay ───────────────────────────────────
+function createCalMobile(data) {
   closeCalPopup();
 
-  // Overlay (blur background, blocks clicks to content below)
   const overlay = document.createElement('div');
   overlay.className = 'cal-overlay';
   overlay.addEventListener('click', closeCalPopup);
   document.body.appendChild(overlay);
   calOverlay = overlay;
 
-  // Drawer
   const popup = document.createElement('div');
   popup.className = 'cal-popup';
   popup.innerHTML = `
@@ -84,20 +102,22 @@ function hideCalPopup() {
 
   // Desktop: hover
   el.addEventListener('mouseenter', async () => {
+    if (window.innerWidth <= 768) return;
     clearTimeout(calHideTimer);
     const data = await loadCalendar();
-    if (data.races?.length) createCalPopup(data);
+    if (data.races?.length) createCalDesktop(data, el);
   });
   el.addEventListener('mouseleave', () => {
     if (window.innerWidth > 768) hideCalPopup();
   });
 
-  // All screens: click/tap toggle
+  // Mobile: click/tap
   el.addEventListener('click', async (e) => {
+    if (window.innerWidth > 768) return;
     e.stopPropagation();
     if (calPopup) { closeCalPopup(); return; }
     const data = await loadCalendar();
-    if (data.races?.length) createCalPopup(data);
+    if (data.races?.length) createCalMobile(data);
   });
 })();
 

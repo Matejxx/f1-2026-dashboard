@@ -481,6 +481,7 @@ h1 {
   backdrop-filter: blur(2px);
 }
 
+/* Mobile drawer (default) */
 .cal-popup {
   position: fixed;
   top: 0; right: 0; bottom: 0;
@@ -495,6 +496,24 @@ h1 {
 @keyframes cal-slide-in {
   from { transform: translateX(100%); }
   to   { transform: translateX(0); }
+}
+
+/* Desktop floating popup */
+.cal-popup--desktop {
+  position: fixed;
+  top: auto; right: auto; bottom: auto;
+  width: auto;
+  min-width: 290px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  animation: cal-fade-in .15s ease;
+}
+@keyframes cal-fade-in {
+  from { opacity:0; transform:translateY(-6px); }
+  to   { opacity:1; transform:translateY(0); }
 }
 
 .cal-drawer-header {
