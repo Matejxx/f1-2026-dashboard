@@ -521,12 +521,34 @@ app.get('/', async (req, res) => {
   try {
     const [html, nextSession] = await Promise.all([getHtml(), fetchNextSession().catch(() => null)]);
 
-    // SportsEvent JSON-LD (next race)
+    // SportsEvent JSON-LD (next race) — all optional fields included
     let dynamicLd = '';
     if (nextSession?.session) {
       const gpName = nextSession.gp.replace(' GP', ' Grand Prix');
+      const isRace = nextSession.session === 'Race';
       dynamicLd = `<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SportsEvent","name":"Formula 1 ${gpName} 2026","startDate":"${nextSession.startISO}","endDate":"${nextSession.endISO}","sport":"Motorsport","location":{"@type":"Place","name":"${escapeJson(nextSession.location || nextSession.gp)}"},"organizer":{"@type":"Organization","name":"Formula 1","url":"https://www.formula1.com"},"url":"https://www.f1newsletter.com"}
+{"@context":"https://schema.org","@type":"SportsEvent",
+"name":"Formula 1 ${escapeJson(gpName)} 2026",
+"description":"Formula 1 2026 ${escapeJson(gpName)} — ${escapeJson(nextSession.session)} starts ${new Date(nextSession.startISO).toUTCString()}",
+"startDate":"${nextSession.startISO}",
+"endDate":"${nextSession.endISO}",
+"eventStatus":"https://schema.org/EventScheduled",
+"eventAttendanceMode":"https://schema.org/MixedEventAttendanceMode",
+"sport":"Motorsport",
+"image":"https://www.formula1.com/content/dam/fom-website/races/2026/${escapeJson(nextSession.gp.toLowerCase().replace(/\s+/g,'-'))}/circuit.png",
+"location":{
+  "@type":"Place",
+  "name":"${escapeJson(nextSession.location || nextSession.gp)} Circuit",
+  "address":{
+    "@type":"PostalAddress",
+    "addressLocality":"${escapeJson(nextSession.location || nextSession.gp)}",
+    "addressCountry":"MC"
+  }
+},
+"organizer":{"@type":"Organization","name":"Formula 1","url":"https://www.formula1.com"},
+"performer":{"@type":"SportsTeam","name":"Formula 1 Teams"},
+"offers":{"@type":"Offer","url":"https://www.formula1.com/en/subscribe-to-f1-tv","price":"9.99","priceCurrency":"USD","availability":"https://schema.org/InStock"},
+"url":"https://www.f1newsletter.com"}
 </script>`;
     }
 
