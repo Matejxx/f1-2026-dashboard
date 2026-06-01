@@ -499,30 +499,23 @@ function trunc(str, len) {
 function buildDynamicTitle(nextSession, newsData, standingsData) {
   const parts = [];
 
-  // Part 1: next session countdown
-  if (nextSession?.session) {
+  // Part 1: "F1 Monaco GP 2026" style — based on upcoming race weekend
+  if (nextSession?.gp) {
+    const gpName = nextSession.gp
+      .replace(/ GP$/, '')           // remove trailing "GP" if present
+      .replace(/ Grand Prix$/, '');  // remove "Grand Prix" if present
     const ms = new Date(nextSession.startISO) - Date.now();
-    if (ms < 0) {
-      parts.push(`${nextSession.session} ${nextSession.gp} 🔴 LIVE`);
-    } else {
-      const d = Math.floor(ms / 86400000);
-      const h = Math.floor((ms % 86400000) / 3600000);
-      const m = Math.floor((ms % 3600000) / 60000);
-      const timeStr = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
-      parts.push(`${nextSession.session} ${nextSession.gp} — ${timeStr}`);
-    }
+    const suffix = ms < 0 ? '🔴 LIVE' : '2026';
+    parts.push(`F1 ${gpName} GP ${suffix}`);
+  } else {
+    parts.push('F1 2026');
   }
 
-  // Part 2: top headline from each of the top 3 teams
+  // Part 2: ONE latest headline from the championship-leading team
   if (newsData && standingsData?.constructors?.length) {
-    const headlines = [];
-    for (const con of standingsData.constructors.slice(0, 3)) {
-      const id = findTeamId(con.name);
-      if (!id) continue;
-      const art = (newsData.news[id] || [])[0];
-      if (art) headlines.push(trunc(art.title, 45));
-    }
-    if (headlines.length) parts.push(headlines.join(' · '));
+    const topTeamId = findTeamId(standingsData.constructors[0].name);
+    const art = topTeamId && (newsData.news[topTeamId] || [])[0];
+    if (art) parts.push(trunc(art.title, 60));
   }
 
   parts.push('F1Newsletter.com');
