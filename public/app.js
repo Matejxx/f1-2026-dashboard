@@ -39,10 +39,19 @@ function createCalPopup(data, anchorEl) {
     }).join('');
   document.body.appendChild(popup);
   const rect = anchorEl.getBoundingClientRect();
-  const pw = popup.offsetWidth || 260;
-  const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
-  popup.style.top  = `${rect.bottom + 8}px`;
-  popup.style.left = `${left}px`;
+  if (window.innerWidth <= 768) {
+    // Mobile: full-width, below header
+    popup.style.top   = `${rect.bottom + 6}px`;
+    popup.style.left  = '8px';
+    popup.style.right = '8px';
+    popup.style.minWidth = 'unset';
+  } else {
+    // Desktop: positioned near anchor
+    const pw = popup.offsetWidth || 260;
+    const left = Math.max(12, Math.min(rect.right - pw, window.innerWidth - pw - 12));
+    popup.style.top  = `${rect.bottom + 8}px`;
+    popup.style.left = `${left}px`;
+  }
   calPopup = popup;
   popup.addEventListener('mouseenter', () => clearTimeout(calHideTimer));
   popup.addEventListener('mouseleave', hideCalPopup);
@@ -55,13 +64,31 @@ function hideCalPopup() {
 (function initCalHover() {
   const el = document.getElementById('nextSession');
   if (!el) return;
-  el.style.cursor = 'default';
+  el.style.cursor = 'pointer';
+
+  // Desktop: hover
   el.addEventListener('mouseenter', async () => {
     clearTimeout(calHideTimer);
     const data = await loadCalendar();
     if (data.races?.length) createCalPopup(data, el);
   });
   el.addEventListener('mouseleave', hideCalPopup);
+
+  // Mobile: click/tap toggle
+  el.addEventListener('click', async (e) => {
+    if (window.innerWidth > 768) return; // desktop uses hover
+    e.stopPropagation();
+    if (calPopup) { hideCalPopup(); return; }
+    const data = await loadCalendar();
+    if (data.races?.length) createCalPopup(data, el);
+  });
+
+  // Close on outside click (mobile)
+  document.addEventListener('click', (e) => {
+    if (calPopup && !calPopup.contains(e.target) && e.target !== el) {
+      hideCalPopup();
+    }
+  });
 })();
 
 // ── UUID TOKEN (anti-spam) ────────────────────────────────────────────────────
