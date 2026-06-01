@@ -32,7 +32,7 @@ function createCalPopup(data, anchorEl) {
       const sprint = r.sprint ? `<span class="cal-sprint">S</span>` : '';
       return `<div class="cal-row ${cls}">
         <span class="cal-round">${r.round}</span>
-        <span class="cal-name">${r.name}</span>
+        <span class="cal-name">${r.name} GP</span>
         ${sprint}
         <span class="cal-date">${formatRaceDate(r.gp)}</span>
       </div>`;
