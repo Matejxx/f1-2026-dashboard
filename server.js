@@ -516,6 +516,73 @@ function buildItemListLd(newsData) {
 </script>`;
 }
 
+// Build standings JSON-LD (driver + constructor ItemLists)
+function buildStandingsLd(data) {
+  if (!data?.drivers?.length) return '';
+
+  const driverList = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'F1 2026 Driver Championship Standings',
+    description: `Formula 1 2026 Driver World Championship — Leader: ${data.drivers[0].name} (${data.drivers[0].points} pts)`,
+    url: 'https://www.f1newsletter.com',
+    numberOfItems: data.drivers.length,
+    itemListElement: data.drivers.map(d => ({
+      '@type': 'ListItem',
+      position: parseInt(d.pos),
+      item: {
+        '@type': 'Person',
+        name: d.name,
+        description: `F1 2026 Driver Championship P${d.pos} — ${d.points} points — ${d.constructor || ''}`
+      }
+    }))
+  };
+
+  const conList = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'F1 2026 Constructor Championship Standings',
+    description: `Formula 1 2026 Constructor World Championship — Leader: ${data.constructors[0].name} (${data.constructors[0].points} pts)`,
+    url: 'https://www.f1newsletter.com',
+    numberOfItems: data.constructors.length,
+    itemListElement: data.constructors.map(c => ({
+      '@type': 'ListItem',
+      position: parseInt(c.pos),
+      item: {
+        '@type': 'SportsTeam',
+        name: c.name,
+        sport: 'Motorsport',
+        description: `F1 2026 Constructor Championship P${c.pos} — ${c.points} points`
+      }
+    }))
+  };
+
+  return `<script type="application/ld+json">${JSON.stringify(driverList)}</script>\n  <script type="application/ld+json">${JSON.stringify(conList)}</script>`;
+}
+
+// Build noscript standings for Google text search
+function buildSSRStandings(data) {
+  if (!data?.drivers?.length) return '';
+  let html = '<noscript><div id="f1-standings-seo">\n';
+
+  html += '<section><h2>F1 2026 Driver Championship Standings</h2><ol>\n';
+  for (const d of data.drivers) {
+    html += `<li>${escapeHtml(d.name)} — ${escapeHtml(d.constructor || '')} — ${d.points} points</li>\n`;
+  }
+  html += '</ol></section>\n';
+
+  if (data.constructors?.length) {
+    html += '<section><h2>F1 2026 Constructor Championship Standings</h2><ol>\n';
+    for (const c of data.constructors) {
+      html += `<li>${escapeHtml(c.name)} — ${c.points} points</li>\n`;
+    }
+    html += '</ol></section>\n';
+  }
+
+  html += '</div></noscript>';
+  return html;
+}
+
 // Serve index.html with dynamic JSON-LD + SSR articles injected
 app.get('/', async (req, res) => {
   try {
@@ -553,13 +620,16 @@ app.get('/', async (req, res) => {
     }
 
     // ItemList JSON-LD + noscript article list (uses cache if warm)
-    const newsData = cache.data || null;
-    const itemListLd  = buildItemListLd(newsData);
-    const ssrArticles = buildSSRArticles(newsData);
+    const newsData     = cache.data || null;
+    const standData    = standingsCache.data || null;
+    const itemListLd   = buildItemListLd(newsData);
+    const standingsLd  = buildStandingsLd(standData);
+    const ssrArticles  = buildSSRArticles(newsData);
+    const ssrStandings = buildSSRStandings(standData);
 
     let output = html
-      .replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd + '\n  ' + itemListLd)
-      .replace('<!-- SSR_ARTICLES -->', ssrArticles);
+      .replace('<!-- Dynamic JSON-LD (next race) injected by server -->', dynamicLd + '\n  ' + itemListLd + '\n  ' + standingsLd)
+      .replace('<!-- SSR_ARTICLES -->', ssrArticles + ssrStandings);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
