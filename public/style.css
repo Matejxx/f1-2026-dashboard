@@ -538,7 +538,7 @@ h1 {
   padding: 3px 14px;
   transition: background .1s;
 }
-.cal-row:hover { background: rgba(255,255,255,.04); }
+.cal-row:hover { background: rgba(255,255,255,.08); }
 
 .cal-row.next   { background: rgba(225,6,0,.08); border-left: 2px solid #e10600; padding-left: 12px; }
 
