@@ -355,8 +355,30 @@ app.get('/api/calendar', async (req, res) => {
 // ── STANDINGS ────────────────────────────────────────────────────────────────
 
 let standingsCache = { data: null, timestamp: 0 };
-const STANDINGS_TTL = 30 * 60 * 1000;
-const FETCH_TIMEOUT = 10 * 1000; // 10s timeout
+const STANDINGS_TTL  = 30 * 60 * 1000;
+const FETCH_TIMEOUT  = 10 * 1000;
+const STANDINGS_FILE = path.join(__dirname, 'standings_cache.json');
+
+// Persist standings to disk (survives process restarts)
+async function saveStandingsToDisk(data) {
+  try { await fs.writeFile(STANDINGS_FILE, JSON.stringify(data)); } catch (_) {}
+}
+
+// Load standings from disk (fallback when Jolpica is down)
+async function loadStandingsFromDisk() {
+  try {
+    const raw = await fs.readFile(STANDINGS_FILE, 'utf8');
+    return JSON.parse(raw);
+  } catch (_) { return null; }
+}
+
+// Pre-load disk cache on startup
+loadStandingsFromDisk().then(data => {
+  if (data) {
+    standingsCache = { data, timestamp: Date.now() - STANDINGS_TTL + (5 * 60 * 1000) };
+    console.log('📦 Loaded standings from disk cache');
+  }
+});
 
 function fetchWithTimeout(url, ms = FETCH_TIMEOUT) {
   return Promise.race([
@@ -404,13 +426,21 @@ app.get('/api/standings', async (req, res) => {
   try {
     const data = await fetchStandings();
     standingsCache = { data, timestamp: now };
+    saveStandingsToDisk(data); // write to disk for future fallback
     res.json(data);
   } catch (err) {
     console.warn(`[Standings] Jolpica unavailable: ${err.message}`);
+    // 1. try in-memory stale cache
     if (standingsCache.data) {
-      // Serve stale cache — reset timestamp to retry in 5 min, not immediately
-      standingsCache.timestamp = now - STANDINGS_TTL + (5 * 60 * 1000);
+      standingsCache.timestamp = now - STANDINGS_TTL + (5 * 60 * 1000); // retry in 5 min
       return res.json({ ...standingsCache.data, stale: true });
+    }
+    // 2. try disk cache
+    const diskData = await loadStandingsFromDisk();
+    if (diskData) {
+      standingsCache = { data: diskData, timestamp: now - STANDINGS_TTL + (5 * 60 * 1000) };
+      console.log('[Standings] Serving from disk cache');
+      return res.json({ ...diskData, stale: true });
     }
     res.status(503).json({ error: 'Standings temporarily unavailable' });
   }
