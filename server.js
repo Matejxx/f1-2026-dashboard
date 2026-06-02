@@ -356,12 +356,21 @@ app.get('/api/calendar', async (req, res) => {
 
 let standingsCache = { data: null, timestamp: 0 };
 const STANDINGS_TTL = 30 * 60 * 1000;
+const FETCH_TIMEOUT = 10 * 1000; // 10s timeout
+
+function fetchWithTimeout(url, ms = FETCH_TIMEOUT) {
+  return Promise.race([
+    fetch(url),
+    new Promise((_, rej) => setTimeout(() => rej(new Error(`Timeout: ${url}`)), ms))
+  ]);
+}
 
 async function fetchStandings() {
   const [dRes, cRes] = await Promise.all([
-    fetch('https://api.jolpi.ca/ergast/f1/2026/driverStandings.json'),
-    fetch('https://api.jolpi.ca/ergast/f1/2026/constructorStandings.json')
+    fetchWithTimeout('https://api.jolpi.ca/ergast/f1/2026/driverStandings.json'),
+    fetchWithTimeout('https://api.jolpi.ca/ergast/f1/2026/constructorStandings.json')
   ]);
+  if (!dRes.ok || !cRes.ok) throw new Error(`Jolpica HTTP ${dRes.status}/${cRes.status}`);
   const [dData, cData] = await Promise.all([dRes.json(), cRes.json()]);
 
   const dList = dData.MRData.StandingsTable.StandingsLists[0]?.DriverStandings || [];
@@ -397,9 +406,13 @@ app.get('/api/standings', async (req, res) => {
     standingsCache = { data, timestamp: now };
     res.json(data);
   } catch (err) {
-    console.warn('Standings fetch failed:', err.message);
-    if (standingsCache.data) return res.json(standingsCache.data);
-    res.status(500).json({ error: 'Could not fetch standings' });
+    console.warn(`[Standings] Jolpica unavailable: ${err.message}`);
+    if (standingsCache.data) {
+      // Serve stale cache — reset timestamp to retry in 5 min, not immediately
+      standingsCache.timestamp = now - STANDINGS_TTL + (5 * 60 * 1000);
+      return res.json({ ...standingsCache.data, stale: true });
+    }
+    res.status(503).json({ error: 'Standings temporarily unavailable' });
   }
 });
 
