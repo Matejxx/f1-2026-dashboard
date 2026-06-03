@@ -897,6 +897,9 @@ function escapeJson(str) {
   return String(str).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
 }
 
+app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public/privacy.html')));
+app.get('/about',   (req, res) => res.sendFile(path.join(__dirname, 'public/about.html')));
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, () => {

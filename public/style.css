@@ -634,6 +634,15 @@ h1 {
 }
 .footer-email a:hover { color: var(--text); }
 
+.footer-page-link {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .15s;
+}
+.footer-page-link:hover { color: var(--text-muted); }
+
 /* ── DONATE BUTTONS ──────────────────────────────────── */
 .donate-btn {
   display: inline-flex;

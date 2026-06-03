@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About — F1 Newsletter</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #0e1117;
+      color: #e6edf3;
+      min-height: 100vh;
+      line-height: 1.7;
+    }
+    .top-bar {
+      height: 52px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 10px;
+    }
+    .f1-logo {
+      background: #e10600;
+      color: #fff;
+      font-weight: 900;
+      font-style: italic;
+      font-size: 14px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .top-bar a { color: #8b949e; text-decoration: none; font-size: 14px; }
+    .top-bar a:hover { color: #e6edf3; }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+    h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+    .tagline { font-size: 16px; color: #8b949e; margin-bottom: 40px; }
+    h2 { font-size: 17px; font-weight: 600; margin: 32px 0 12px; color: #e6edf3; }
+    p { font-size: 14px; color: #8b949e; margin-bottom: 12px; }
+    a { color: #58a6ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .sources {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 16px 0;
+    }
+    .source-chip {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: #e6edf3;
+      font-weight: 500;
+    }
+    .features { list-style: none; padding: 0; }
+    .features li {
+      font-size: 14px;
+      color: #8b949e;
+      padding: 6px 0;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .features li::before { content: '✓'; color: #3fb950; font-weight: 700; }
+    .divider { border: none; border-top: 1px solid #30363d; margin: 32px 0; }
+    .contact-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-top: 16px;
+    }
+    .contact-card p { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <span class="f1-logo">F1</span>
+    <a href="/">← Back to F1 Newsletter</a>
+  </div>
+
+  <div class="container">
+    <h1>About F1 Newsletter</h1>
+    <p class="tagline">Live Formula 1 2026 news aggregator for all 11 teams.</p>
+
+    <p>F1 Newsletter is a free, real-time news dashboard for Formula 1 fans. It aggregates the latest F1 news from top motorsport websites and organises them by team — so you can follow your favourite constructor without missing a headline.</p>
+
+    <p>The dashboard updates automatically every 15 minutes and is available on both desktop and mobile.</p>
+
+    <hr class="divider">
+
+    <h2>Features</h2>
+    <ul class="features">
+      <li>11 team columns sorted by Constructor Championship standings</li>
+      <li>Live Driver and Constructor Championship standings</li>
+      <li>Countdown to the next F1 session (FP1, Qualifying, Race)</li>
+      <li>Full 2026 F1 calendar with upcoming race dates</li>
+      <li>Community like/recommend system for articles</li>
+      <li>Mobile-friendly with hamburger standings menu</li>
+    </ul>
+
+    <hr class="divider">
+
+    <h2>News Sources</h2>
+    <p>Articles are pulled from the following trusted motorsport publications:</p>
+    <div class="sources">
+      <div class="source-chip">Autosport</div>
+      <div class="source-chip">The Race</div>
+      <div class="source-chip">RaceFans</div>
+      <div class="source-chip">Motorsport.com</div>
+      <div class="source-chip">Crash.net</div>
+      <div class="source-chip">MotorsportWeek</div>
+      <div class="source-chip">F1 Technical</div>
+      <div class="source-chip">F1i.com</div>
+      <div class="source-chip">+ Google News</div>
+    </div>
+    <p>F1 Newsletter does not write original content — all articles link back to their original publishers.</p>
+
+    <hr class="divider">
+
+    <h2>Data Sources</h2>
+    <p>Championship standings are provided by <a href="https://jolpi.ca" target="_blank" rel="noopener">Jolpica F1 API</a> (open-source Ergast replacement). Race calendar data is sourced from <a href="https://github.com/sportstimes/f1" target="_blank" rel="noopener">sportstimes/f1</a> on GitHub.</p>
+
+    <hr class="divider">
+
+    <h2>Contact</h2>
+    <div class="contact-card">
+      <p>Questions, suggestions or partnership enquiries:<br>
+      <a href="mailto:online.easysolutions@gmail.com">online.easysolutions@gmail.com</a></p>
+    </div>
+  </div>
+</body>
+</html>
