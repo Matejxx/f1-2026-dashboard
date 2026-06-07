@@ -299,9 +299,11 @@ async function fetchNextSession() {
       const end = new Date(start.getTime() + durationMs);
 
       if (end > nowDate) {
+        const SHORT_GP = { 'Barcelona-Catalunya': 'Barcelona' };
+        const gpName = SHORT_GP[race.name] || race.name;
         return {
           session: SESSION_LABELS[key] || key,
-          gp: race.name.replace(' Grand Prix', ' GP'),
+          gp: gpName.replace(' Grand Prix', ' GP'),
           location: race.location || '',
           round: race.round,
           startISO: start.toISOString(),
