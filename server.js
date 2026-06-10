@@ -1028,20 +1028,22 @@ function renderTeamPage(team, articles, standing) {
       : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
   ).join('');
 
-  // Homepage-style article cards (same classes → same CSS/JS as the dashboard)
+  // Editorial cards: headline-forward, image beside it. No-image articles get a
+  // bigger stretched headline + team-color accent so the mix looks intentional.
   const articleCards = articles.length ? articles.map(a => {
     const count = getCount(a.id);
-    const img = a.image
-      ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+    const hasImg = !!a.image;
+    const img = hasImg
+      ? `<img class="tcard-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.closest('.tcard').classList.remove('has-img'); this.remove()">`
       : '';
     return `
-      <a class="article" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
-        <div class="article-meta">
-          <span class="article-source">${escapeHtml(a.source || '')}</span>
-          <span class="article-time">${timeAgoServer(a.published)}</span>
-        </div>
-        <div class="article-row">
-          <div class="article-title">${escapeHtml(a.title)}</div>
+      <a class="tcard${hasImg ? ' has-img' : ''}" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
+        <div class="tcard-text">
+          <div class="tcard-meta">
+            <span class="tcard-source">${escapeHtml(a.source || '')}</span>
+            <span class="tcard-time">${timeAgoServer(a.published)}</span>
+          </div>
+          <div class="tcard-title">${escapeHtml(a.title)}</div>
           <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escapeHtml(a.id)}" title="Worth reading">
             ${LIKE_SVG}<span class="lc">${count > 0 ? count : ''}</span>
           </button>
