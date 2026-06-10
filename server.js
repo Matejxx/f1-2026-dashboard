@@ -8,6 +8,14 @@ app.use(compression()); // gzip všetky odpovede
 app.use(express.json());
 const PORT = process.env.PORT || 3000;
 
+// 301 non-www → www (duplicate-content consolidation, matches canonical)
+app.use((req, res, next) => {
+  if (req.headers.host === 'f1newsletter.com') {
+    return res.redirect(301, `https://www.f1newsletter.com${req.originalUrl}`);
+  }
+  next();
+});
+
 const parser = new RSSParser({
   timeout: 12000,
   headers: {
@@ -450,18 +458,20 @@ app.get('/api/standings', async (req, res) => {
 
 // ── NEWS ──────────────────────────────────────────────────────────────────────
 
-app.get('/api/news', async (req, res) => {
+async function getNewsData() {
   const now = Date.now();
+  if (cache.data && (now - cache.timestamp) < CACHE_TTL) return cache.data;
+  const data = await buildNewsData();
+  cache.data = data;
+  cache.timestamp = now;
+  return data;
+}
 
-  if (cache.data && (now - cache.timestamp) < CACHE_TTL) {
-    return res.json({ ...cache.data, cached: true });
-  }
-
+app.get('/api/news', async (req, res) => {
+  const wasFresh = cache.data && (Date.now() - cache.timestamp) < CACHE_TTL;
   try {
-    const data = await buildNewsData();
-    cache.data = data;
-    cache.timestamp = now;
-    res.json({ ...data, cached: false });
+    const data = await getNewsData();
+    res.json({ ...data, cached: wasFresh });
   } catch (err) {
     console.error('Build failed:', err);
     if (cache.data) return res.json({ ...cache.data, cached: true, stale: true });
@@ -674,7 +684,7 @@ function buildSSRArticles(newsData) {
   for (const team of newsData.teams) {
     const arts = (newsData.news[team.id] || []).slice(0, 15);
     if (!arts.length) continue;
-    html += `<section>\n<h2>F1 2026 ${escapeHtml(team.name)} Latest News</h2>\n<ul>\n`;
+    html += `<section>\n<h2><a href="/team/${team.id}">F1 2026 ${escapeHtml(team.name)} Latest News</a></h2>\n<ul>\n`;
     for (const a of arts) {
       html += `<li><a href="${escapeHtml(a.link)}" rel="noopener">${escapeHtml(a.title)}</a></li>\n`;
     }
@@ -902,7 +912,194 @@ function escapeJson(str) {
 app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public/privacy.html')));
 app.get('/about',   (req, res) => res.sendFile(path.join(__dirname, 'public/about.html')));
 
-app.use(express.static(path.join(__dirname, 'public')));
+// ── TEAM SEO PAGES ───────────────────────────────────────────────────────────
+// Server-rendered landing page per team — targets "Ferrari F1 news" etc.
+
+function formatDate(iso) {
+  try {
+    return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch (_) { return ''; }
+}
+
+function renderTeamPage(team, articles, standing) {
+  const url = `https://www.f1newsletter.com/team/${team.id}`;
+  const drivers = team.drivers.join(' & ');
+  const posLine = standing
+    ? `P${standing.pos} in the 2026 Constructor Championship — ${standing.points} points`
+    : '';
+  const latest = articles[0]?.title || '';
+  const title = `${team.name} F1 News 2026 — Latest Updates & Standings | F1 Newsletter`;
+  const desc = trunc(`Latest ${team.name} Formula 1 news, updated every 15 minutes. Drivers: ${drivers}. ${posLine ? posLine + '. ' : ''}${latest}`, 200);
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${team.name} F1 2026 News`,
+    url,
+    numberOfItems: articles.length,
+    itemListElement: articles.map((a, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Article',
+        headline: a.title,
+        url: a.link,
+        datePublished: a.published,
+        publisher: { '@type': 'Organization', name: a.source }
+      }
+    }))
+  };
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
+      { '@type': 'ListItem', position: 2, name: `${team.name} News`, item: url }
+    ]
+  };
+  const teamLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsTeam',
+    name: team.name,
+    sport: 'Motorsport',
+    memberOf: { '@type': 'SportsOrganization', name: 'Formula 1' },
+    athlete: team.drivers.map(d => ({ '@type': 'Person', name: d })),
+    url
+  };
+
+  const navLinks = TEAMS.map(t =>
+    t.id === team.id
+      ? `<span class="nav-cur">${escapeHtml(t.shortName)}</span>`
+      : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
+  ).join('');
+
+  const articleRows = articles.map(a => `
+    <li>
+      <a href="${escapeHtml(a.link)}" rel="noopener" target="_blank" class="art-link">${escapeHtml(a.title)}</a>
+      <span class="art-meta">${escapeHtml(a.source || '')} · ${formatDate(a.published)}</span>
+    </li>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EJGYT7J51P"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-EJGYT7J51P');</script>
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(desc)}">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+<link rel="canonical" href="${url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(desc)}">
+<meta property="og:url" content="${url}">
+<meta property="og:site_name" content="F1 Newsletter">
+<meta property="og:image" content="https://www.f1newsletter.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.f1newsletter.com/og-image.png">
+<meta name="theme-color" content="#0e1117">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
+<script type="application/ld+json">${JSON.stringify(teamLd)}</script>
+<script type="application/ld+json">${JSON.stringify(articleLd)}</script>
+<style>
+  :root{color-scheme:dark}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0e1117;color:#e6e8eb;font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .logo{background:#e10600;color:#fff;font-weight:700;font-style:italic;padding:3px 8px;border-radius:5px;text-decoration:none;font-size:14px}
+  .home-link{color:#9aa3ad;text-decoration:none;font-size:13px}
+  .home-link:hover{color:#fff}
+  h1{font-size:24px;margin:6px 0 2px;border-left:4px solid ${team.color};padding-left:12px}
+  .sub{color:#9aa3ad;font-size:13px;margin-bottom:4px;padding-left:16px}
+  .standing{color:${team.color};font-size:13px;font-weight:600;margin-bottom:18px;padding-left:16px}
+  .nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 22px}
+  .nav a,.nav-cur{font-size:12px;padding:4px 9px;border-radius:20px;background:#1a1f29;color:#9aa3ad;text-decoration:none}
+  .nav a:hover{background:#252b38;color:#fff}
+  .nav-cur{background:${team.color};color:#0e1117;font-weight:600}
+  ul.arts{list-style:none}
+  ul.arts li{padding:10px 0;border-bottom:1px solid #1c2230}
+  .art-link{color:#e6e8eb;text-decoration:none;font-weight:500;display:block}
+  .art-link:hover{color:${team.color}}
+  .art-meta{color:#6b7480;font-size:12px}
+  .cta{display:block;margin:24px auto 0;text-align:center;background:#e10600;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;max-width:320px}
+  footer{margin-top:28px;text-align:center;color:#6b7480;font-size:12px}
+  footer a{color:#9aa3ad}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="logo" href="/">F1</a>
+    <a class="home-link" href="/">← F1 Newsletter — Live Dashboard</a>
+  </div>
+  <h1>${escapeHtml(team.name)} F1 News 2026</h1>
+  <p class="sub">Drivers: ${escapeHtml(drivers)}</p>
+  ${posLine ? `<p class="standing">${escapeHtml(posLine)}</p>` : ''}
+  <nav class="nav">${navLinks}</nav>
+  <ul class="arts">${articleRows}</ul>
+  <a class="cta" href="/">Open the live F1 2026 dashboard →</a>
+  <footer><a href="/">Home</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> — F1Newsletter.com</footer>
+</div>
+</body>
+</html>`;
+}
+
+app.get('/team/:id', async (req, res) => {
+  const team = TEAMS.find(t => t.id === req.params.id);
+  if (!team) return res.status(404).send('Team not found');
+  try {
+    const newsData = await getNewsData().catch(() => cache.data);
+    const articles = (newsData?.news?.[team.id] || []).slice(0, 30);
+    let standing = null;
+    for (const c of (standingsCache.data?.constructors || [])) {
+      if (findTeamId(c.name) === team.id) { standing = c; break; }
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    res.send(renderTeamPage(team, articles, standing));
+  } catch (err) {
+    console.error('Team page failed:', err.message);
+    res.redirect(302, '/');
+  }
+});
+
+// ── DYNAMIC SITEMAP ──────────────────────────────────────────────────────────
+app.get('/sitemap.xml', (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = [
+    { loc: 'https://www.f1newsletter.com/', changefreq: 'always', priority: '1.0', lastmod: today },
+    ...TEAMS.map(t => ({
+      loc: `https://www.f1newsletter.com/team/${t.id}`,
+      changefreq: 'hourly', priority: '0.8', lastmod: today
+    })),
+    { loc: 'https://www.f1newsletter.com/about',   changefreq: 'monthly', priority: '0.3' },
+    { loc: 'https://www.f1newsletter.com/privacy', changefreq: 'monthly', priority: '0.3' },
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(u => `  <url>
+    <loc>${u.loc}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`).join('\n')}
+</urlset>`;
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(xml);
+});
+
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: '1h',
+  setHeaders: (res, filePath) => {
+    if (/\.(png|ico|jpg|jpeg|webp|svg|woff2?)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    }
+  }
+}));
 
 app.listen(PORT, () => {
   console.log(`\n🏎  F1 2026 Dashboard → http://localhost:${PORT}\n`);
