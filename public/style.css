@@ -213,11 +213,37 @@ h1 {
 }
 
 .column-header {
+  display: block;
   flex-shrink: 0;
-  padding: 12px 14px 10px;
+  padding: 12px 26px 10px 14px;
   border-bottom: 1px solid rgba(255,255,255,.06);
   position: relative;
   overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.column-header:hover { background: rgba(255,255,255,.05); }
+
+.team-header-go {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-dim);
+  opacity: 0;
+  transition: opacity .15s, transform .15s;
+}
+
+.column-header:hover .team-header-go {
+  opacity: 1;
+  transform: translateY(-50%) translateX(2px);
+  color: var(--team-color);
+  filter: brightness(1.4);
 }
 
 .column-header::before {

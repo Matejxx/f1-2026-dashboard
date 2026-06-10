@@ -546,6 +546,9 @@ app.post('/api/like', (req, res) => {
 const fs = require('fs').promises;
 const HTML_PATH = path.join(__dirname, 'public/index.html');
 let htmlTemplate = null;
+// Cache-busting token — changes on every deploy (process restart),
+// so long-cached app.js/style.css refresh immediately for returning visitors.
+const BUILD = Date.now().toString(36);
 
 async function getHtml() {
   if (!htmlTemplate) htmlTemplate = await fs.readFile(HTML_PATH, 'utf8');
@@ -895,7 +898,10 @@ app.get('/', async (req, res) => {
       .replace('<!-- Dynamic JSON-LD (next race) injected by server -->',
         [dynamicLd, itemListLd, standingsLd, faqLd].filter(Boolean).join('\n  '))
       // SSR noscript content
-      .replace('<!-- SSR_ARTICLES -->', h1Block + ssrArticles + ssrStandings + ssrCalendar);
+      .replace('<!-- SSR_ARTICLES -->', h1Block + ssrArticles + ssrStandings + ssrCalendar)
+      // Cache-bust JS/CSS so deploys reach returning visitors instantly
+      .replace('href="style.css"', `href="style.css?v=${BUILD}"`)
+      .replace('src="app.js"', `src="app.js?v=${BUILD}"`);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
@@ -919,6 +925,20 @@ function formatDate(iso) {
   try {
     return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (_) { return ''; }
+}
+
+// Teams ordered by constructor championship (fallback: TEAMS array order)
+function teamsByStandings() {
+  const cons = standingsCache.data?.constructors;
+  if (!cons?.length) return TEAMS;
+  const order = new Map();
+  cons.forEach((c, i) => {
+    const id = findTeamId(c.name);
+    if (id != null && !order.has(id)) order.set(id, i);
+  });
+  return [...TEAMS].sort((a, b) =>
+    (order.has(a.id) ? order.get(a.id) : 999) - (order.has(b.id) ? order.get(b.id) : 999)
+  );
 }
 
 function renderTeamPage(team, articles, standing) {
@@ -967,17 +987,25 @@ function renderTeamPage(team, articles, standing) {
     url
   };
 
-  const navLinks = TEAMS.map(t =>
+  const navLinks = teamsByStandings().map(t =>
     t.id === team.id
       ? `<span class="nav-cur">${escapeHtml(t.shortName)}</span>`
       : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
   ).join('');
 
-  const articleRows = articles.map(a => `
-    <li>
-      <a href="${escapeHtml(a.link)}" rel="noopener" target="_blank" class="art-link">${escapeHtml(a.title)}</a>
-      <span class="art-meta">${escapeHtml(a.source || '')} · ${formatDate(a.published)}</span>
-    </li>`).join('');
+  const articleRows = articles.map(a => {
+    const img = a.image
+      ? `<img class="art-thumb" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+      : '';
+    return `
+    <li class="art-item">
+      <div class="art-text">
+        <a href="${escapeHtml(a.link)}" rel="noopener" target="_blank" class="art-link">${escapeHtml(a.title)}</a>
+        <span class="art-meta">${escapeHtml(a.source || '')} · ${formatDate(a.published)}</span>
+      </div>
+      ${img}
+    </li>`;
+  }).join('');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1021,10 +1049,13 @@ function renderTeamPage(team, articles, standing) {
   .nav a:hover{background:#252b38;color:#fff}
   .nav-cur{background:${team.color};color:#0e1117;font-weight:600}
   ul.arts{list-style:none}
-  ul.arts li{padding:10px 0;border-bottom:1px solid #1c2230}
+  ul.arts li{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #1c2230}
+  .art-text{flex:1;min-width:0}
+  .art-thumb{width:92px;height:64px;object-fit:cover;border-radius:7px;flex-shrink:0;background:#1a1f29}
   .art-link{color:#e6e8eb;text-decoration:none;font-weight:500;display:block}
   .art-link:hover{color:${team.color}}
   .art-meta{color:#6b7480;font-size:12px}
+  @media(max-width:520px){.art-thumb{width:72px;height:52px}}
   .cta{display:block;margin:24px auto 0;text-align:center;background:#e10600;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;max-width:320px}
   footer{margin-top:28px;text-align:center;color:#6b7480;font-size:12px}
   footer a{color:#9aa3ad}

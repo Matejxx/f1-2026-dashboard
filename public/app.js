@@ -290,7 +290,7 @@ function renderColumns(teams) {
       .join('<span style="color:var(--text-dim)"> · </span>');
 
     col.innerHTML = `
-      <div class="column-header">
+      <a class="column-header" href="/team/${team.id}" title="${team.name} — full news page">
         <div class="column-header-top">
           <div class="team-name-row">
             <div class="team-color-bar"></div>
@@ -299,7 +299,8 @@ function renderColumns(teams) {
           <div class="article-count" id="count-${team.id}">…</div>
         </div>
         <div class="team-drivers">${driverSpans}</div>
-      </div>
+        <span class="team-header-go" aria-hidden="true">›</span>
+      </a>
       <div class="column-body" id="body-${team.id}">${skeletonCards()}</div>
     `;
     scroll.appendChild(col);
