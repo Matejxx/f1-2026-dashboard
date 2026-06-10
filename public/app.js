@@ -378,6 +378,42 @@ function wireServerArticles() {
   bindArticleEvents(feed);
 }
 
+// Shortest-column masonry: places cards left→right in chronological order,
+// dropping each next card into the currently shortest column so heights stay
+// even and there are no vertical gaps. CSS columns can't do this (column-major).
+function layoutTeamMasonry() {
+  const feed = document.querySelector('.team-feed');
+  if (!feed) return;
+  const cards = [...feed.children].filter(c => c.classList.contains('article'));
+  if (!cards.length) return;
+
+  const gap = 12, target = 300;
+  const width = feed.clientWidth;
+  const nCols = Math.max(1, Math.floor((width + gap) / (target + gap)));
+
+  // 1 column (mobile) — fall back to natural grid flow
+  if (nCols <= 1) {
+    feed.classList.remove('masonry-on');
+    feed.style.height = '';
+    cards.forEach(c => { c.style.position = ''; c.style.width = ''; c.style.left = ''; c.style.top = ''; });
+    return;
+  }
+
+  const colW = (width - gap * (nCols - 1)) / nCols;
+  feed.classList.add('masonry-on');
+  cards.forEach(c => { c.style.width = colW + 'px'; });
+
+  const heights = new Array(nCols).fill(0);
+  cards.forEach(card => {
+    let m = 0;
+    for (let i = 1; i < nCols; i++) if (heights[i] < heights[m]) m = i;
+    card.style.left = Math.round(m * (colW + gap)) + 'px';
+    card.style.top  = Math.round(heights[m]) + 'px';
+    heights[m] += card.offsetHeight + gap;
+  });
+  feed.style.height = Math.ceil(Math.max(...heights)) + 'px';
+}
+
 function escHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -746,6 +782,12 @@ const IS_TEAM_PAGE = document.body.dataset.page === 'team';
 if (IS_TEAM_PAGE) {
   setStatus('live', 'Live');
   loadLikes().then(wireServerArticles);   // articles are server-rendered
+  const relayout = () => requestAnimationFrame(layoutTeamMasonry);
+  relayout();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  window.addEventListener('load', relayout);
+  let masonryTimer;
+  window.addEventListener('resize', () => { clearTimeout(masonryTimer); masonryTimer = setTimeout(relayout, 120); });
 } else {
   loadLikes().then(() => loadNews());
 }

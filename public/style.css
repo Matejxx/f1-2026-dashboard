@@ -1051,21 +1051,28 @@ h1 {
 .team-nav a:hover { background: var(--border); color: var(--text); }
 .team-nav .nav-cur { background: var(--team-color); color: #0e1117; font-weight: 700; }
 
-/* Masonry via CSS columns — cards pack tightly with no vertical gaps
-   between short (no-image) and tall (image) cards. */
+/* Default: responsive grid (chronological L→R). JS upgrades this to a true
+   shortest-column masonry (.masonry-on) so cards pack tightly with no gaps
+   while keeping the left-to-right chronological order. */
 .team-feed {
-  column-width: 300px;
-  column-gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.team-feed.masonry-on {
+  display: block;
+  position: relative;
+  gap: 0;
 }
 .team-feed .article {
-  display: block;
-  width: 100%;
-  margin: 0 0 12px;
-  break-inside: avoid;
-  -webkit-column-break-inside: avoid;
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+.team-feed.masonry-on .article {
+  position: absolute;
+  margin: 0;
 }
 .team-feed .article:hover { background: var(--bg3); border-color: var(--text-dim); }
 .team-empty { color: var(--text-dim); padding: 40px 0; text-align: center; }
