@@ -102,11 +102,18 @@ def build_post(article, img_path):
     # Canvas
     canvas = Image.new('RGB', (W, H), '#0e1117')
 
-    # Background photo
+    # Background photo — smart crop: portrait images offset to show center/bottom
     bg = Image.open(img_path)
     scale = W / bg.width
-    bg = bg.resize((W, int(bg.height * scale)), Image.LANCZOS)
-    canvas.paste(bg, (0, 0))
+    bg_h = int(bg.height * scale)
+    bg = bg.resize((W, bg_h), Image.LANCZOS)
+    # For portrait images, show the center-bottom (where subject usually is)
+    # For landscape, show top
+    if bg.height > W:  # portrait (taller than wide after scale)
+        offset_y = -(bg_h // 3)  # shift up to reveal lower 2/3
+    else:
+        offset_y = 0
+    canvas.paste(bg, (0, offset_y))
 
     # Dark gradient overlay
     grad = Image.new('RGBA', (W, H), (0,0,0,0))
@@ -132,15 +139,19 @@ def build_post(article, img_path):
 
     # ── Team badge (top-right) ────────────────────────────────────────────────
     f_sm = font(26)
-    team_txt = article.get('team_name','F1').upper()[:14]
+    _tn = article.get('team_name','F1').upper()
+    team_txt = _tn if len(_tn) <= 12 else _tn.split()[-1]  # "SCUDERIA FERRARI" → "FERRARI"
     tb2 = draw.textbbox((0,0), team_txt, font=f_sm)
     tw = tb2[2]-tb2[0]
     draw.rounded_rectangle([W-tw-36, by, W-20, by+bh2], radius=6, fill=team_c)
     draw.text((W-tw//2-28, by+bh2//2), team_txt, fill='white', font=f_sm, anchor='mm')
 
-    # ── Title ─────────────────────────────────────────────────────────────────
-    f_xl = font(80)
-    lines = wrap_title(article['title'], draw, f_xl, W-104)
+    # ── Title: auto-reduce font until full title fits in 3 lines ─────────────
+    for title_size in range(80, 36, -4):
+        f_xl = font(title_size)
+        lines = wrap_title(article['title'], draw, f_xl, W-104, max_lines=10)
+        if len(lines) <= 3:
+            break
     ty = 690
     for line in lines:
         draw.text((52, ty), line, fill='white', font=f_xl)
