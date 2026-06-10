@@ -1053,59 +1053,16 @@ h1 {
 
 .team-feed {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
-  align-items: stretch;
+  align-items: start;
 }
-.tcard {
-  display: flex;
-  gap: 13px;
+.team-feed .article {
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 13px 14px;
-  text-decoration: none;
-  color: inherit;
-  transition: background .12s, border-color .12s;
 }
-.tcard:hover { background: var(--bg3); border-color: var(--text-dim); }
-.tcard-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tcard-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.tcard-source {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--team-color);
-  filter: brightness(1.25);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 60%;
-}
-.tcard-time { font-size: 10.5px; color: var(--text-dim); margin-left: auto; white-space: nowrap; }
-.tcard-title {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.tcard:hover .tcard-title { color: #fff; }
-.tcard .like-btn { align-self: flex-start; margin-top: 10px; }
-.tcard-img {
-  width: 122px;
-  height: 92px;
-  object-fit: cover;
-  border-radius: 7px;
-  flex-shrink: 0;
-  align-self: center;
-  background: var(--bg3);
-}
-/* No-image articles: stretch the headline so the card fills nicely */
-.tcard:not(.has-img) { border-left: 3px solid var(--team-color); }
-.tcard:not(.has-img) .tcard-title { font-size: 16.5px; line-height: 1.35; -webkit-line-clamp: 3; }
+.team-feed .article:hover { background: var(--bg3); border-color: var(--text-dim); }
 .team-empty { grid-column: 1 / -1; color: var(--text-dim); padding: 40px 0; text-align: center; }
 
 /* ── RESPONSIVE ──────────────────────────────────────── */
@@ -1127,6 +1084,4 @@ h1 {
   .season-badge { display: none; }
   .team-hero h1 { font-size: 18px; }
   .team-hero-standing { font-size: 11px; padding: 4px 9px; margin-left: 17px; }
-  .tcard-img { width: 104px; height: 80px; }
-  .tcard:not(.has-img) .tcard-title { font-size: 15.5px; }
 }

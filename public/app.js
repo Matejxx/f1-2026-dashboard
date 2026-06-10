@@ -371,7 +371,7 @@ function wireServerArticles() {
   const feed = document.querySelector('.team-feed');
   if (!feed) return;
   feed.querySelectorAll('[data-pub]').forEach(a => {
-    const t = a.querySelector('.tcard-time, .article-time');
+    const t = a.querySelector('.article-time');
     if (t && a.dataset.pub) t.textContent = timeAgo(a.dataset.pub);
   });
   feed.querySelectorAll('.like-btn').forEach(btn => updateLikeBtn(btn, btn.dataset.id));

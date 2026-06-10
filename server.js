@@ -1028,22 +1028,20 @@ function renderTeamPage(team, articles, standing) {
       : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
   ).join('');
 
-  // Editorial cards: headline-forward, image beside it. No-image articles get a
-  // bigger stretched headline + team-color accent so the mix looks intentional.
+  // Homepage-style article cards (identical markup → identical CSS/JS)
   const articleCards = articles.length ? articles.map(a => {
     const count = getCount(a.id);
-    const hasImg = !!a.image;
-    const img = hasImg
-      ? `<img class="tcard-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.closest('.tcard').classList.remove('has-img'); this.remove()">`
+    const img = a.image
+      ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
       : '';
     return `
-      <a class="tcard${hasImg ? ' has-img' : ''}" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
-        <div class="tcard-text">
-          <div class="tcard-meta">
-            <span class="tcard-source">${escapeHtml(a.source || '')}</span>
-            <span class="tcard-time">${timeAgoServer(a.published)}</span>
-          </div>
-          <div class="tcard-title">${escapeHtml(a.title)}</div>
+      <a class="article" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
+        <div class="article-meta">
+          <span class="article-source">${escapeHtml(a.source || '')}</span>
+          <span class="article-time">${timeAgoServer(a.published)}</span>
+        </div>
+        <div class="article-row">
+          <div class="article-title">${escapeHtml(a.title)}</div>
           <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escapeHtml(a.id)}" title="Worth reading">
             ${LIKE_SVG}<span class="lc">${count > 0 ? count : ''}</span>
           </button>
@@ -1209,7 +1207,9 @@ app.get('/team/:id', async (req, res) => {
       if (findTeamId(c.name) === team.id) { standing = c; break; }
     }
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=900');
+    // Never cache an empty render (prevents a stale "no news" page being served
+    // on navigation until a hard refresh); short cache otherwise.
+    res.setHeader('Cache-Control', articles.length ? 'public, max-age=120' : 'no-store');
     res.send(renderTeamPage(team, articles, standing));
   } catch (err) {
     console.error('Team page failed:', err.message);
