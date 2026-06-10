@@ -1080,7 +1080,7 @@ function renderTeamPage(team, articles, standing) {
 <script type="application/ld+json">${JSON.stringify(teamLd)}</script>
 <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
 </head>
-<body data-page="team">
+<body data-page="team" data-team="${team.id}">
   <header class="header">
     <div class="header-left">
       <button class="hamburger-btn" id="hamburgerBtn" aria-label="Driver standings">

@@ -318,14 +318,20 @@ function renderArticles(teamId, articles, teamColor) {
     return;
   }
 
-  body.innerHTML = articles.map(a => {
-    const imgHtml = a.image
-      ? `<img class="article-img" src="${escHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
-      : '';
-    const count   = likeCounts[a.id] || 0;
-    const isLiked = likedByMe.has(a.id);
-    return `
-      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escHtml(a.id)}">
+  body.innerHTML = articles.map(buildArticleCardHTML).join('');
+  bindArticleEvents(body);
+}
+
+// Single source of truth for an article card (homepage columns + team feed)
+const LIKE_SVG_PATH = 'M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
+function buildArticleCardHTML(a) {
+  const imgHtml = a.image
+    ? `<img class="article-img" src="${escHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+    : '';
+  const count   = likeCounts[a.id] || 0;
+  const isLiked = likedByMe.has(a.id);
+  return `
+      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escHtml(a.id)}" data-pub="${escHtml(a.published || '')}">
         <div class="article-meta">
           <span class="article-source">${escHtml(a.source)}</span>
           <span class="article-time">${timeAgo(a.published)}</span>
@@ -333,15 +339,44 @@ function renderArticles(teamId, articles, teamColor) {
         <div class="article-row">
           <div class="article-title">${escHtml(a.title)}</div>
           <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="${LIKE_SVG_PATH}"/></svg>
             <span class="lc">${count > 0 ? count : ''}</span>
           </button>
         </div>
         ${imgHtml}
       </a>`;
-  }).join('');
+}
 
-  bindArticleEvents(body);
+// Team page: refresh this team's articles on the same 15-min cadence as the
+// homepage, driving the header countdown so it shows "Next refresh in m:ss".
+let teamRefreshTimer = null;
+async function loadTeamNews(teamId) {
+  setStatus('spin', 'Fetching news…');
+  try {
+    const res = await fetch('/api/news');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const arts = data.news[teamId] || [];
+    const feed = document.querySelector('.team-feed');
+    if (feed && arts.length) {
+      feed.innerHTML = arts.map(buildArticleCardHTML).join('');
+      bindArticleEvents(feed);
+      requestAnimationFrame(layoutTeamMasonry);
+    }
+    // Sync the countdown to the server's actual fetch time
+    const elapsed   = Date.now() - new Date(data.fetchedAt).getTime();
+    const remaining = Math.max(10000, REFRESH_INTERVAL - elapsed);
+    nextRefreshAt = Date.now() + remaining;
+    clearInterval(countdownTimer);
+    countdownTimer = setInterval(updateCountdown, 1000);
+    updateCountdown();
+    clearTimeout(teamRefreshTimer);
+    teamRefreshTimer = setTimeout(() => loadTeamNews(teamId), remaining);
+  } catch (_) {
+    setStatus('error', 'Refresh failed — retry in 1 min');
+    clearTimeout(teamRefreshTimer);
+    teamRefreshTimer = setTimeout(() => loadTeamNews(teamId), 60000);
+  }
 }
 
 // Wire like buttons + auto-like on a container of .article cards
@@ -780,10 +815,11 @@ overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(
 // Kick off
 const IS_TEAM_PAGE = document.body.dataset.page === 'team';
 if (IS_TEAM_PAGE) {
-  setStatus('live', 'Live');
-  loadLikes().then(wireServerArticles);   // articles are server-rendered
+  const teamId = document.body.dataset.team;
   const relayout = () => requestAnimationFrame(layoutTeamMasonry);
+  wireServerArticles();                              // wire + show server-rendered cards immediately
   relayout();
+  loadLikes().finally(() => loadTeamNews(teamId));   // load like counts, then refresh + start countdown
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   window.addEventListener('load', relayout);
   let masonryTimer;
