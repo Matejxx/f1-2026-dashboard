@@ -341,8 +341,13 @@ function renderArticles(teamId, articles, teamColor) {
       </a>`;
   }).join('');
 
+  bindArticleEvents(body);
+}
+
+// Wire like buttons + auto-like on a container of .article cards
+function bindArticleEvents(root) {
   // Like button — explicit click (toggle)
-  body.querySelectorAll('.like-btn').forEach(btn => {
+  root.querySelectorAll('.like-btn').forEach(btn => {
     btn.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
@@ -353,12 +358,24 @@ function renderArticles(teamId, articles, teamColor) {
   });
 
   // Article link — auto-like on open (one-way, silent)
-  body.querySelectorAll('.article[data-aid]').forEach(link => {
+  root.querySelectorAll('.article[data-aid]').forEach(link => {
     link.addEventListener('click', e => {
       if (e.target.closest('.like-btn')) return; // handled above
       autoLike(link.dataset.aid);
     });
   });
+}
+
+// Team page: articles are server-rendered — refine times + wire likes
+function wireServerArticles() {
+  const feed = document.querySelector('.team-feed');
+  if (!feed) return;
+  feed.querySelectorAll('.article[data-pub]').forEach(a => {
+    const t = a.querySelector('.article-time');
+    if (t && a.dataset.pub) t.textContent = timeAgo(a.dataset.pub);
+  });
+  feed.querySelectorAll('.like-btn').forEach(btn => updateLikeBtn(btn, btn.dataset.id));
+  bindArticleEvents(feed);
 }
 
 function escHtml(str) {
@@ -725,6 +742,12 @@ closeBtn.addEventListener('click', closeSupport);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
 
 // Kick off
-loadLikes().then(() => loadNews());
+const IS_TEAM_PAGE = document.body.dataset.page === 'team';
+if (IS_TEAM_PAGE) {
+  setStatus('live', 'Live');
+  loadLikes().then(wireServerArticles);   // articles are server-rendered
+} else {
+  loadLikes().then(() => loadNews());
+}
 loadStandings();
 loadNextSession();

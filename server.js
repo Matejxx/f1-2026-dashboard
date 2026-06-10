@@ -950,6 +950,18 @@ function formatDate(iso) {
   } catch (_) { return ''; }
 }
 
+function timeAgoServer(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1)  return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+const LIKE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
+
 // Teams ordered by constructor championship (fallback: TEAMS array order)
 function teamsByStandings() {
   const cons = standingsCache.data?.constructors;
@@ -1016,19 +1028,27 @@ function renderTeamPage(team, articles, standing) {
       : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
   ).join('');
 
-  const articleRows = articles.map(a => {
+  // Homepage-style article cards (same classes → same CSS/JS as the dashboard)
+  const articleCards = articles.length ? articles.map(a => {
+    const count = getCount(a.id);
     const img = a.image
-      ? `<img class="art-thumb" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+      ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
       : '';
     return `
-    <li class="art-item">
-      <div class="art-text">
-        <a href="${escapeHtml(a.link)}" rel="noopener" target="_blank" class="art-link">${escapeHtml(a.title)}</a>
-        <span class="art-meta">${escapeHtml(a.source || '')} · ${formatDate(a.published)}</span>
-      </div>
-      ${img}
-    </li>`;
-  }).join('');
+      <a class="article" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
+        <div class="article-meta">
+          <span class="article-source">${escapeHtml(a.source || '')}</span>
+          <span class="article-time">${timeAgoServer(a.published)}</span>
+        </div>
+        <div class="article-row">
+          <div class="article-title">${escapeHtml(a.title)}</div>
+          <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escapeHtml(a.id)}" title="Worth reading">
+            ${LIKE_SVG}<span class="lc">${count > 0 ? count : ''}</span>
+          </button>
+        </div>
+        ${img}
+      </a>`;
+  }).join('') : '<p class="team-empty">No recent news found for this team.</p>';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1052,52 +1072,126 @@ function renderTeamPage(team, articles, standing) {
 <meta name="theme-color" content="#0e1117">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="stylesheet" href="/style.css?v=${BUILD}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
 <script type="application/ld+json">${JSON.stringify(teamLd)}</script>
 <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
-<style>
-  :root{color-scheme:dark}
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{background:#0e1117;color:#e6e8eb;font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
-  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 40px}
-  .top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
-  .logo{background:#e10600;color:#fff;font-weight:700;font-style:italic;padding:3px 8px;border-radius:5px;text-decoration:none;font-size:14px}
-  .home-link{color:#9aa3ad;text-decoration:none;font-size:13px}
-  .home-link:hover{color:#fff}
-  h1{font-size:24px;margin:6px 0 2px;border-left:4px solid ${team.color};padding-left:12px}
-  .sub{color:#9aa3ad;font-size:13px;margin-bottom:4px;padding-left:16px}
-  .standing{color:${team.color};font-size:13px;font-weight:600;margin-bottom:18px;padding-left:16px}
-  .nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 22px}
-  .nav a,.nav-cur{font-size:12px;padding:4px 9px;border-radius:20px;background:#1a1f29;color:#9aa3ad;text-decoration:none}
-  .nav a:hover{background:#252b38;color:#fff}
-  .nav-cur{background:${team.color};color:#0e1117;font-weight:600}
-  ul.arts{list-style:none}
-  ul.arts li{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #1c2230}
-  .art-text{flex:1;min-width:0}
-  .art-thumb{width:92px;height:64px;object-fit:cover;border-radius:7px;flex-shrink:0;background:#1a1f29}
-  .art-link{color:#e6e8eb;text-decoration:none;font-weight:500;display:block}
-  .art-link:hover{color:${team.color}}
-  .art-meta{color:#6b7480;font-size:12px}
-  @media(max-width:520px){.art-thumb{width:72px;height:52px}}
-  .cta{display:block;margin:24px auto 0;text-align:center;background:#e10600;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;max-width:320px}
-  footer{margin-top:28px;text-align:center;color:#6b7480;font-size:12px}
-  footer a{color:#9aa3ad}
-</style>
 </head>
-<body>
-<div class="wrap">
-  <div class="top">
-    <a class="logo" href="/">F1</a>
-    <a class="home-link" href="/">← F1 Newsletter — Live Dashboard</a>
+<body data-page="team">
+  <header class="header">
+    <div class="header-left">
+      <button class="hamburger-btn" id="hamburgerBtn" aria-label="Driver standings">
+        <span></span><span></span><span></span>
+      </button>
+      <a class="f1-logo back-logo" href="/" title="Back to live dashboard" aria-label="Back to home">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Back</span>
+      </a>
+      <div class="header-titles">
+        <span style="font-size:16px;font-weight:600;color:var(--text);white-space:nowrap">F1 Newsletter</span>
+        <span class="season-badge">2026 Season</span>
+      </div>
+    </div>
+    <div class="ticker-wrap" id="tickerWrap" title="Live standings from Jolpica F1 API">
+      <div class="ticker-track" id="tickerTrack">
+        <span class="ticker-half" id="tickerA">Loading standings…</span>
+        <span class="ticker-half" id="tickerB" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="next-session ns-badge" id="nextSession" title="Hover for full calendar">
+        <span class="ns-flag" id="nsFlag">●</span>
+        <span class="ns-text" id="nsText">…</span>
+      </div>
+      <div class="header-divider"></div>
+      <span class="status-dot" id="statusDot"></span>
+      <span class="refresh-info" id="refreshInfo">Loading…</span>
+    </div>
+  </header>
+
+  <main class="team-main" style="--team-color:${team.color}">
+    <div class="team-container">
+      <div class="team-hero">
+        <div class="team-hero-top">
+          <div class="team-hero-bar"></div>
+          <div class="team-hero-titles">
+            <h1>${escapeHtml(team.name)} F1 News 2026</h1>
+            <p class="team-hero-drivers">${escapeHtml(drivers)}</p>
+          </div>
+          ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
+        </div>
+        <nav class="team-nav">${navLinks}</nav>
+      </div>
+      <div class="team-feed">${articleCards}</div>
+    </div>
+  </main>
+
+  <!-- Mobile standings drawer -->
+  <div class="drawer-overlay hidden" id="drawerOverlay"></div>
+  <div class="drawer hidden" id="drawer">
+    <div class="drawer-header">
+      <span>Standings 2026</span>
+      <button class="drawer-close" id="drawerClose">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" id="tabDrivers">Drivers</button>
+      <button class="drawer-tab" id="tabConstructors">Constructors</button>
+    </div>
+    <div class="drawer-body" id="drawerDrivers"><p class="drawer-loading">Loading…</p></div>
+    <div class="drawer-body hidden" id="drawerConstructors"><p class="drawer-loading">Loading…</p></div>
   </div>
-  <h1>${escapeHtml(team.name)} F1 News 2026</h1>
-  <p class="sub">Drivers: ${escapeHtml(drivers)}</p>
-  ${posLine ? `<p class="standing">${escapeHtml(posLine)}</p>` : ''}
-  <nav class="nav">${navLinks}</nav>
-  <ul class="arts">${articleRows}</ul>
-  <a class="cta" href="/">Open the live F1 2026 dashboard →</a>
-  <footer><a href="/">Home</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> — F1Newsletter.com</footer>
-</div>
+
+  <!-- Desktop footer -->
+  <footer class="footer">
+    <a href="/about" class="footer-page-link">About</a>
+    <a href="/privacy" class="footer-page-link">Privacy</a>
+    <span class="footer-email" data-u="online.easysolutions" data-d="gmail.com"></span>
+    <span class="footer-label">Support this project</span>
+    <a href="https://www.paypal.com/ncp/payment/RQUQ8N3AHX5SG" target="_blank" rel="noopener" class="donate-btn donate-pp">
+      <img src="https://cdn.simpleicons.org/paypal/FFFFFF" width="16" height="16" alt="">PayPal
+    </a>
+    <a href="https://buymeacoffee.com/f1newsletter" target="_blank" rel="noopener" class="donate-btn donate-bmc">
+      <img src="https://cdn.simpleicons.org/buymeacoffee/000000" width="16" height="16" alt="">Buy me a coffee
+    </a>
+  </footer>
+
+  <!-- Mobile floating support button -->
+  <button class="mobile-support-btn" id="mobileSupportBtn" aria-label="Send Thank You">
+    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/></svg>
+    Send Thank You
+  </button>
+
+  <!-- Support popup (mobile) -->
+  <div class="support-overlay hidden" id="supportOverlay">
+    <div class="support-popup" id="supportPopup">
+      <div class="support-popup-header">
+        <span class="support-popup-title">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#e10600"><path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/></svg>
+          Support F1 Newsletter
+        </span>
+        <button class="support-popup-close" id="supportClose" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="support-popup-desc">If you enjoy F1 Newsletter, consider buying me a coffee or sending a tip via PayPal. Thank you! 🏎</p>
+      <p class="support-popup-contact">You can contact me at: <span class="footer-email" data-u="online.easysolutions" data-d="gmail.com"></span></p>
+      <div class="support-popup-btns">
+        <a href="https://buymeacoffee.com/f1newsletter" target="_blank" rel="noopener" class="donate-btn donate-bmc donate-lg">
+          <img src="https://cdn.simpleicons.org/buymeacoffee/000000" width="18" height="18" alt="">Buy me a coffee
+        </a>
+        <a href="https://www.paypal.com/ncp/payment/RQUQ8N3AHX5SG" target="_blank" rel="noopener" class="donate-btn donate-pp donate-lg">
+          <img src="https://cdn.simpleicons.org/paypal/FFFFFF" width="18" height="18" alt="">PayPal
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=${BUILD}"></script>
 </body>
 </html>`;
 }
