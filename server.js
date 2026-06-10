@@ -458,13 +458,36 @@ app.get('/api/standings', async (req, res) => {
 
 // ── NEWS ──────────────────────────────────────────────────────────────────────
 
+let inFlightNews = null;
+
+// Single-flight rebuild: at most ONE RSS fetch runs at a time, even under
+// concurrent load. Prevents a cache stampede from hammering RSS servers.
+function refreshNews() {
+  if (inFlightNews) return inFlightNews;
+  inFlightNews = (async () => {
+    try {
+      const data = await buildNewsData();
+      cache.data = data;
+      cache.timestamp = Date.now();
+      return data;
+    } finally {
+      inFlightNews = null;
+    }
+  })();
+  return inFlightNews;
+}
+
 async function getNewsData() {
   const now = Date.now();
-  if (cache.data && (now - cache.timestamp) < CACHE_TTL) return cache.data;
-  const data = await buildNewsData();
-  cache.data = data;
-  cache.timestamp = now;
-  return data;
+  const fresh = cache.data && (now - cache.timestamp) < CACHE_TTL;
+  if (fresh) return cache.data;
+  // Stale-while-revalidate: serve old data instantly, refresh in background.
+  if (cache.data) {
+    refreshNews().catch(() => {});   // background, swallow errors (keep stale)
+    return cache.data;
+  }
+  // Cold start — no data yet, must wait for the (single-flight) build.
+  return refreshNews();
 }
 
 app.get('/api/news', async (req, res) => {
