@@ -1091,7 +1091,7 @@ function renderTeamPage(team, articles, standing) {
         <span>Back</span>
       </a>
       <div class="header-titles">
-        <span style="font-size:16px;font-weight:600;color:var(--text);white-space:nowrap">F1 Newsletter</span>
+        <span class="brand-name">F1 Newsletter</span>
         <span class="season-badge">2026 Season</span>
       </div>
     </div>
