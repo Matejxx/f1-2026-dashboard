@@ -1089,15 +1089,12 @@ function renderTeamPage(team, articles, standing) {
 <body data-page="team" data-team="${team.id}">
   <header class="header">
     <div class="header-left">
-      <button class="hamburger-btn" id="hamburgerBtn" aria-label="Driver standings">
-        <span></span><span></span><span></span>
-      </button>
       <a class="f1-logo back-logo" href="/" title="Back to live dashboard" aria-label="Back to home">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Back</span>
       </a>
       <div class="header-titles">
-        <span class="brand-name">F1 Newsletter</span>
+        <span class="brand-name">F1newsletter.com</span>
         <span class="season-badge">2026 Season</span>
       </div>
     </div>
