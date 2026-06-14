@@ -1,6 +1,6 @@
 {
-  "name": "F1 Newsletter — Live F1 2026 News",
-  "short_name": "F1 Newsletter",
+  "name": "F1newsletter.com",
+  "short_name": "F1newsletter.com",
   "description": "Live Formula 1 2026 news, driver & constructor standings, race results and countdown for all 11 teams. Updated every 15 minutes.",
   "id": "/?source=pwa",
   "start_url": "/?source=pwa",

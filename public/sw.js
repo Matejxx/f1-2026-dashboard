@@ -3,7 +3,7 @@
    background" behaviour: API is network-first with a cached fallback so the app
    still opens (with the last fetch) when offline. */
 
-const VERSION      = 'f1nl-v3';
+const VERSION      = 'f1nl-v4';
 const SHELL_CACHE  = VERSION + '-shell';   // HTML + static assets
 const DATA_CACHE   = VERSION + '-data';    // /api/* responses
 const OFFLINE_URL  = '/offline.html';
