@@ -790,9 +790,9 @@ document.getElementById('tabConstructors').addEventListener('click', e => switch
 function openDrawer()  { drawer.classList.remove('hidden'); drawerOverlay.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
 function closeDrawer() { drawer.classList.add('hidden');    drawerOverlay.classList.add('hidden');    document.body.style.overflow = ''; }
 
-document.getElementById('hamburgerBtn').addEventListener('click', openDrawer);
-document.getElementById('drawerClose').addEventListener('click', closeDrawer);
-drawerOverlay.addEventListener('click', closeDrawer);
+document.getElementById('hamburgerBtn')?.addEventListener('click', openDrawer);
+document.getElementById('drawerClose')?.addEventListener('click', closeDrawer);
+drawerOverlay?.addEventListener('click', closeDrawer);
 
 // ── EMAIL ANTI-SPAM ───────────────────────────────────────────────────────────
 document.querySelectorAll('.footer-email[data-u][data-d]').forEach(el => {
