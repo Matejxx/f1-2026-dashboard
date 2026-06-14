@@ -1267,6 +1267,13 @@ app.get('/manifest.webmanifest', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.sendFile(path.join(__dirname, 'public/manifest.webmanifest'));
 });
+// Digital Asset Links — verifies the Android TWA owns this domain (Play Store).
+// express.static ignores dotfiles, so serve /.well-known explicitly.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(path.join(__dirname, 'public/.well-known/assetlinks.json'));
+});
 
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1h',

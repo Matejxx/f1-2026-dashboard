@@ -3,3 +3,9 @@ node_modules/
 .DS_Store
 *.log
 standings_cache.json
+
+# Android TWA — never commit signing keys or the generated project
+*.keystore
+*.jks
+twa/
+android.keystore
