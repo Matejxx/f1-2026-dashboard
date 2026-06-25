@@ -830,6 +830,14 @@ function buildSSRCalendar() {
   }
   noscript += '</ol></section></noscript>';
 
+  const GP_COUNTRY = {
+    'Australian':'AU','Chinese':'CN','Japanese':'JP','Bahrain':'BH',
+    'Saudi Arabian':'SA','Miami':'US','Emilia Romagna':'IT','Monaco':'MC',
+    'Spanish':'ES','Canadian':'CA','Austrian':'AT','British':'GB',
+    'Belgian':'BE','Hungarian':'HU','Dutch':'NL','Italian':'IT',
+    'Azerbaijan':'AZ','Singapore':'SG','United States':'US','Mexico City':'MX',
+    'São Paulo':'BR','Las Vegas':'US','Qatar':'QA','Abu Dhabi':'AE'
+  };
   // JSON-LD ItemList of upcoming events
   const ld = {
     '@context': 'https://schema.org',
@@ -838,18 +846,36 @@ function buildSSRCalendar() {
     description: 'Upcoming Formula 1 2026 Grand Prix race schedule',
     url: 'https://www.f1newsletter.com',
     numberOfItems: upcoming.length,
-    itemListElement: upcoming.map((r, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      item: {
-        '@type': 'SportsEvent',
-        name: `${r.name} Grand Prix 2026`,
-        startDate: r.sessions.gp,
-        sport: 'Motorsport',
-        location: { '@type': 'Place', name: r.location || r.name },
-        url: 'https://www.f1newsletter.com'
-      }
-    }))
+    itemListElement: upcoming.map((r, i) => {
+      const gpStart = new Date(r.sessions.gp);
+      const gpEnd   = new Date(gpStart.getTime() + 2 * 60 * 60 * 1000);
+      const country = GP_COUNTRY[r.name] || 'ZZ';
+      return {
+        '@type': 'ListItem',
+        position: i + 1,
+        item: {
+          '@type': 'SportsEvent',
+          name: `${r.name} Grand Prix 2026`,
+          startDate: r.sessions.gp,
+          endDate: gpEnd.toISOString(),
+          eventStatus: 'https://schema.org/EventScheduled',
+          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+          sport: 'Motorsport',
+          image: 'https://www.f1newsletter.com/og-image.png',
+          location: {
+            '@type': 'Place',
+            name: `${r.location || r.name} Circuit`,
+            address: {
+              '@type': 'PostalAddress',
+              addressLocality: r.location || r.name,
+              addressCountry: country
+            }
+          },
+          organizer: { '@type': 'Organization', name: 'Formula 1', url: 'https://www.formula1.com' },
+          url: 'https://www.f1newsletter.com'
+        }
+      };
+    })
   };
 
   return noscript + `\n<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
