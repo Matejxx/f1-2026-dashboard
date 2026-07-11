@@ -1027,6 +1027,16 @@ h1 {
 .team-hero-titles { flex: 1 1 auto; min-width: 0; }
 .team-hero h1 { font-size: 22px; font-weight: 700; line-height: 1.15; }
 .team-hero-drivers { font-size: 13px; color: var(--text-muted); margin-top: 3px; white-space: normal; }
+.team-hero-drivers a { color: var(--team-color); filter: brightness(1.35); text-decoration: none; }
+.team-hero-drivers a:hover { text-decoration: underline; }
+
+/* GP page schedule table */
+.gp-schedule { margin: 0 0 18px; overflow-x: auto; }
+.gp-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.gp-table th, .gp-table td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.gp-table thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); font-weight: 600; }
+.gp-table tbody tr:last-child td { border-bottom: none; }
+.gp-table tbody td:first-child { font-weight: 600; color: var(--text); }
 .team-hero-standing {
   margin-left: auto;
   font-size: 12px;

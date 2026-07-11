@@ -347,16 +347,17 @@ function buildArticleCardHTML(a) {
       </a>`;
 }
 
-// Team page: refresh this team's articles on the same 15-min cadence as the
-// homepage, driving the header countdown so it shows "Next refresh in m:ss".
+// Feed page (team/driver/gp): refresh this page's bucket on the same 15-min
+// cadence as the homepage, driving the header countdown ("Next refresh in m:ss").
+// Uses the lean /api/feed/:type/:key endpoint (one bucket, not all of /api/news).
 let teamRefreshTimer = null;
-async function loadTeamNews(teamId) {
+async function loadFeedNews(type, key) {
   setStatus('spin', 'Fetching news…');
   try {
-    const res = await fetch('/api/news');
+    const res = await fetch(`/api/feed/${type}/${encodeURIComponent(key)}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const arts = data.news[teamId] || [];
+    const arts = data.articles || [];
     const feed = document.querySelector('.team-feed');
     if (feed && arts.length) {
       feed.innerHTML = arts.map(buildArticleCardHTML).join('');
@@ -364,18 +365,18 @@ async function loadTeamNews(teamId) {
       requestAnimationFrame(layoutTeamMasonry);
     }
     // Sync the countdown to the server's actual fetch time
-    const elapsed   = Date.now() - new Date(data.fetchedAt).getTime();
+    const elapsed   = data.fetchedAt ? Date.now() - new Date(data.fetchedAt).getTime() : 0;
     const remaining = Math.max(10000, REFRESH_INTERVAL - elapsed);
     nextRefreshAt = Date.now() + remaining;
     clearInterval(countdownTimer);
     countdownTimer = setInterval(updateCountdown, 1000);
     updateCountdown();
     clearTimeout(teamRefreshTimer);
-    teamRefreshTimer = setTimeout(() => loadTeamNews(teamId), remaining);
+    teamRefreshTimer = setTimeout(() => loadFeedNews(type, key), remaining);
   } catch (_) {
     setStatus('error', 'Refresh failed — retry in 1 min');
     clearTimeout(teamRefreshTimer);
-    teamRefreshTimer = setTimeout(() => loadTeamNews(teamId), 60000);
+    teamRefreshTimer = setTimeout(() => loadFeedNews(type, key), 60000);
   }
 }
 
@@ -813,13 +814,20 @@ closeBtn.addEventListener('click', closeSupport);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
 
 // Kick off
-const IS_TEAM_PAGE = document.body.dataset.page === 'team';
-if (IS_TEAM_PAGE) {
-  const teamId = document.body.dataset.team;
+const PAGE = document.body.dataset.page;
+const IS_FEED_PAGE = PAGE === 'team' || PAGE === 'driver' || PAGE === 'gp';
+if (IS_FEED_PAGE) {
+  const feedKey = document.body.dataset.feed;
   const relayout = () => requestAnimationFrame(layoutTeamMasonry);
-  wireServerArticles();                              // wire + show server-rendered cards immediately
+  wireServerArticles();                                  // wire + show server-rendered cards immediately
   relayout();
-  loadLikes().finally(() => loadTeamNews(teamId));   // load like counts, then refresh + start countdown
+  if (PAGE === 'gp') {                                    // add viewer-local session times
+    document.querySelectorAll('.gp-table td[data-utc]').forEach(td => {
+      const d = new Date(td.dataset.utc);
+      if (!isNaN(d)) td.textContent = `${td.textContent.trim()} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} local`;
+    });
+  }
+  loadLikes().finally(() => loadFeedNews(PAGE, feedKey)); // load like counts, then refresh + start countdown
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   window.addEventListener('load', relayout);
   let masonryTimer;

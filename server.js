@@ -135,6 +135,52 @@ const TEAMS = [
   }
 ];
 
+// ASCII slug from any string (strips diacritics: Hülkenberg → hulkenberg)
+function slugify(s) {
+  return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+// 22 drivers, derived from TEAMS. slug = ASCII surname; kw = surname variants for
+// article matching. Matching uses word boundaries so 'stroll' the verb / 'perez'
+// inside another word don't false-positive.
+const DRIVERS = [
+  { name: 'Max Verstappen',        teamId: 'redbull',     kw: ['verstappen'] },
+  { name: 'Isack Hadjar',          teamId: 'redbull',     kw: ['hadjar'] },
+  { name: 'Charles Leclerc',       teamId: 'ferrari',     kw: ['leclerc'] },
+  { name: 'Lewis Hamilton',        teamId: 'ferrari',     kw: ['hamilton'] },
+  { name: 'George Russell',        teamId: 'mercedes',    kw: ['russell'] },
+  { name: 'Andrea Kimi Antonelli', teamId: 'mercedes',    kw: ['antonelli'] },
+  { name: 'Lando Norris',          teamId: 'mclaren',     kw: ['norris'] },
+  { name: 'Oscar Piastri',         teamId: 'mclaren',     kw: ['piastri'] },
+  { name: 'Fernando Alonso',       teamId: 'astonmartin', kw: ['alonso'] },
+  { name: 'Lance Stroll',          teamId: 'astonmartin', kw: ['stroll'] },
+  { name: 'Pierre Gasly',          teamId: 'alpine',      kw: ['gasly'] },
+  { name: 'Franco Colapinto',      teamId: 'alpine',      kw: ['colapinto'] },
+  { name: 'Carlos Sainz',          teamId: 'williams',    kw: ['sainz'] },
+  { name: 'Alexander Albon',       teamId: 'williams',    kw: ['albon'] },
+  { name: 'Esteban Ocon',          teamId: 'haas',        kw: ['ocon'] },
+  { name: 'Oliver Bearman',        teamId: 'haas',        kw: ['bearman'] },
+  { name: 'Nico Hülkenberg',       teamId: 'audi',        kw: ['hulkenberg', 'hülkenberg'] },
+  { name: 'Gabriel Bortoleto',     teamId: 'audi',        kw: ['bortoleto'] },
+  { name: 'Liam Lawson',           teamId: 'racingbulls', kw: ['lawson'] },
+  { name: 'Arvid Lindblad',        teamId: 'racingbulls', kw: ['lindblad'] },
+  { name: 'Valtteri Bottas',       teamId: 'cadillac',    kw: ['bottas'] },
+  { name: 'Sergio Pérez',          teamId: 'cadillac',    kw: ['perez', 'pérez'] },
+].map(d => ({
+  ...d,
+  slug: slugify(d.kw[0]),
+  re: new RegExp(`\\b(${d.kw.join('|')})\\b`, 'i')
+}));
+const DRIVER_BY_SLUG = Object.fromEntries(DRIVERS.map(d => [d.slug, d]));
+
+function getMatchingDrivers(article) {
+  const text = `${article.title || ''} ${article.summary || ''}`;
+  const matched = [];
+  for (const d of DRIVERS) if (d.re.test(text)) matched.push(d.slug);
+  return matched;
+}
+
 const GN = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
 
 const RSS_FEEDS = [
@@ -263,12 +309,48 @@ async function buildNewsData() {
     console.log(`  ${id}: ${teamNews[id].length} articles`);
   }
 
+  // Per-driver buckets (static driver list → precompute here)
+  const driverNews = {};
+  DRIVERS.forEach(d => { driverNews[d.slug] = []; });
+  for (const article of unique) {
+    for (const slug of getMatchingDrivers(article)) driverNews[slug].push(article);
+  }
+  for (const slug of Object.keys(driverNews)) {
+    driverNews[slug].sort((a, b) => new Date(b.published) - new Date(a.published));
+    driverNews[slug] = driverNews[slug].slice(0, 30);
+  }
+
+  // Flat newest-first list — powers /feed.xml and on-demand per-GP filtering
+  const latest = [...unique]
+    .sort((a, b) => new Date(b.published) - new Date(a.published))
+    .slice(0, 150)
+    .map(({ _titleKey, ...a }) => a);
+
   return {
     teams: TEAMS,
     news: teamNews,
+    driverNews,
+    latest,
     fetchedAt: new Date().toISOString(),
     totalArticles: unique.length
   };
+}
+
+// Short URL slug for a race: "belgian-grand-prix" → "belgian"
+function gpSlug(race) {
+  return (race.slug || slugify(race.name)).replace(/-grand-prix$/, '').replace(/-gp$/, '');
+}
+
+// Articles mentioning a given GP (by race name + circuit location), newest first.
+// Computed on demand from the flat `latest` list since GPs come from the calendar.
+function gpArticles(race) {
+  const list = cache.data?.latest || [];
+  const kws = [race.name, race.location].filter(Boolean).map(s => s.toLowerCase());
+  if (!kws.length) return [];
+  return list.filter(a => {
+    const t = `${a.title || ''} ${a.summary || ''}`.toLowerCase();
+    return kws.some(k => t.includes(k));
+  }).slice(0, 30);
 }
 
 // ── NEXT SESSION ─────────────────────────────────────────────────────────────
@@ -507,11 +589,33 @@ app.get('/api/news', async (req, res) => {
   const wasFresh = cache.data && (Date.now() - cache.timestamp) < CACHE_TTL;
   try {
     const data = await getNewsData();
-    res.json({ ...data, cached: wasFresh });
+    // Homepage only needs teams + news; driver/latest buckets would ~3x the
+    // payload, so they stay in-memory and are served per-page via /api/feed.
+    res.json({ teams: data.teams, news: data.news, fetchedAt: data.fetchedAt, totalArticles: data.totalArticles, cached: wasFresh });
   } catch (err) {
     console.error('Build failed:', err);
-    if (cache.data) return res.json({ ...cache.data, cached: true, stale: true });
+    if (cache.data) return res.json({ teams: cache.data.teams, news: cache.data.news, fetchedAt: cache.data.fetchedAt, cached: true, stale: true });
     res.status(500).json({ error: 'Failed to fetch news' });
+  }
+});
+
+// Single-bucket feed for team/driver/gp page client refresh (kept lean; used
+// only after load, so it stays under the robots.txt /api/ disallow — the
+// article HTML is already server-rendered for crawlers).
+app.get('/api/feed/:type/:key', async (req, res) => {
+  try {
+    const data = await getNewsData().catch(() => cache.data);
+    let articles = [];
+    if (req.params.type === 'team')        articles = data?.news?.[req.params.key] || [];
+    else if (req.params.type === 'driver') articles = data?.driverNews?.[req.params.key] || [];
+    else if (req.params.type === 'gp') {
+      const race = (calendarCache.data?.races || []).find(r => gpSlug(r) === req.params.key);
+      articles = race ? gpArticles(race) : [];
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json({ articles, fetchedAt: data?.fetchedAt || null });
+  } catch (err) {
+    res.status(500).json({ error: 'feed failed' });
   }
 });
 
@@ -998,64 +1102,12 @@ function teamsByStandings() {
   );
 }
 
-function renderTeamPage(team, articles, standing) {
-  const url = `https://www.f1newsletter.com/team/${team.id}`;
-  const drivers = team.drivers.join(' & ');
-  const posLine = standing
-    ? `P${standing.pos} in the 2026 Constructor Championship — ${standing.points} points`
-    : '';
-  const latest = articles[0]?.title || '';
-  // shortName, not team.name: full names produce "Alpine F1 F1 News" and push
-  // every title past the ~60-char SERP limit
-  const title = `${team.shortName} F1 News 2026 — Standings & Latest Updates`;
-  const desc = trunc(`Latest ${team.shortName} Formula 1 news, updated every 15 minutes. Drivers: ${drivers}. ${posLine ? posLine + '. ' : ''}${latest}`, 160);
-
-  const articleLd = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: `${team.shortName} F1 2026 News`,
-    url,
-    numberOfItems: articles.length,
-    itemListElement: articles.map((a, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      item: {
-        '@type': 'Article',
-        headline: a.title,
-        url: a.link,
-        datePublished: a.published,
-        publisher: { '@type': 'Organization', name: a.source }
-      }
-    }))
-  };
-  const breadcrumbLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
-      { '@type': 'ListItem', position: 2, name: `${team.shortName} News`, item: url }
-    ]
-  };
-  const teamLd = {
-    '@context': 'https://schema.org',
-    '@type': 'SportsTeam',
-    name: team.name,
-    sport: 'Motorsport',
-    memberOf: { '@type': 'SportsOrganization', name: 'Formula 1' },
-    athlete: team.drivers.map(d => ({ '@type': 'Person', name: d })),
-    url
-  };
-
-  const navLinks = teamsByStandings().map(t =>
-    t.id === team.id
-      ? `<span class="nav-cur">${escapeHtml(t.shortName)}</span>`
-      : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
-  ).join('');
-
-  // Homepage-style article cards (identical markup → identical CSS/JS)
-  const articleCards = articles.length ? articles.map((a, i) => {
+// Homepage-style article cards — identical markup to app.js buildArticleCardHTML
+// so the same CSS/JS/masonry apply. First card image is eager (LCP).
+function renderArticleCards(articles, emptyMsg) {
+  if (!articles.length) return `<p class="team-empty">${escapeHtml(emptyMsg)}</p>`;
+  return articles.map((a, i) => {
     const count = getCount(a.id);
-    // First card is above the fold — likely the LCP element; don't lazy-load it
     const img = a.image
       ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" ${i === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} onerror="this.remove()">`
       : '';
@@ -1073,11 +1125,12 @@ function renderTeamPage(team, articles, standing) {
         </div>
         ${img}
       </a>`;
-  }).join('') : '<p class="team-empty">No recent news found for this team.</p>';
+  }).join('');
+}
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
+// Shared <head> for every server-rendered feed page (team/driver/gp)
+function pageHead({ title, desc, url, ogAlt, jsonLd }) {
+  return `<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)}</title>
@@ -1093,7 +1146,7 @@ function renderTeamPage(team, articles, standing) {
 <meta property="og:image" content="https://www.f1newsletter.com/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${escapeHtml(team.shortName)} F1 news on F1 Newsletter">
+<meta property="og:image:alt" content="${escapeHtml(ogAlt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(desc)}">
@@ -1108,17 +1161,21 @@ function renderTeamPage(team, articles, standing) {
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="F1newsletter.com">
+<link rel="alternate" type="application/rss+xml" title="F1 Newsletter — latest F1 news" href="/feed.xml">
 <link rel="stylesheet" href="/style.css?v=${BUILD}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-EJGYT7J51P"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-EJGYT7J51P');</script>
-<script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
-<script type="application/ld+json">${JSON.stringify(teamLd)}</script>
-<script type="application/ld+json">${JSON.stringify(articleLd)}</script>
-</head>
-<body data-page="team" data-team="${team.id}">
+${jsonLd.map(b => `<script type="application/ld+json">${JSON.stringify(b)}</script>`).join('\n')}
+</head>`;
+}
+
+// Shared page chrome (header + drawer + footer + support + scripts). `mainHTML`
+// is the page-specific <main> block; `bodyData` sets data-page/data-feed attrs.
+function pageChrome({ bodyData, mainHTML }) {
+  return `<body ${bodyData}>
   <header class="header">
     <div class="header-left">
       <a class="f1-logo back-logo" href="/" title="Back to live dashboard" aria-label="Back to home">
@@ -1147,22 +1204,7 @@ function renderTeamPage(team, articles, standing) {
     </div>
   </header>
 
-  <main class="team-main" style="--team-color:${team.color}">
-    <div class="team-container">
-      <div class="team-hero">
-        <div class="team-hero-top">
-          <div class="team-hero-bar"></div>
-          <div class="team-hero-titles">
-            <h1>${escapeHtml(team.shortName)} F1 News 2026</h1>
-            <p class="team-hero-drivers">${escapeHtml(drivers)}</p>
-          </div>
-          ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
-        </div>
-        <nav class="team-nav">${navLinks}</nav>
-      </div>
-      <div class="team-feed">${articleCards}</div>
-    </div>
-  </main>
+  ${mainHTML}
 
   <!-- Mobile standings drawer -->
   <div class="drawer-overlay hidden" id="drawerOverlay"></div>
@@ -1234,7 +1276,256 @@ function renderTeamPage(team, articles, standing) {
       });
     }
   </script>
-</body>
+</body>`;
+}
+
+function renderTeamPage(team, articles, standing) {
+  const url = `https://www.f1newsletter.com/team/${team.id}`;
+  const drivers = team.drivers.join(' & ');
+  const posLine = standing
+    ? `P${standing.pos} in the 2026 Constructor Championship — ${standing.points} points`
+    : '';
+  const latest = articles[0]?.title || '';
+  // shortName, not team.name: full names produce "Alpine F1 F1 News" and push
+  // every title past the ~60-char SERP limit
+  const title = `${team.shortName} F1 News 2026 — Standings & Latest Updates`;
+  const desc = trunc(`Latest ${team.shortName} Formula 1 news, updated every 15 minutes. Drivers: ${drivers}. ${posLine ? posLine + '. ' : ''}${latest}`, 160);
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${team.shortName} F1 2026 News`,
+    url,
+    numberOfItems: articles.length,
+    itemListElement: articles.map((a, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'Article',
+        headline: a.title,
+        url: a.link,
+        datePublished: a.published,
+        publisher: { '@type': 'Organization', name: a.source }
+      }
+    }))
+  };
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
+      { '@type': 'ListItem', position: 2, name: `${team.shortName} News`, item: url }
+    ]
+  };
+  const teamLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsTeam',
+    name: team.name,
+    sport: 'Motorsport',
+    memberOf: { '@type': 'SportsOrganization', name: 'Formula 1' },
+    athlete: team.drivers.map(d => {
+      const dr = DRIVERS.find(x => x.name === d);
+      return { '@type': 'Person', name: d, ...(dr ? { url: `https://www.f1newsletter.com/driver/${dr.slug}` } : {}) };
+    }),
+    url
+  };
+
+  const navLinks = teamsByStandings().map(t =>
+    t.id === team.id
+      ? `<span class="nav-cur">${escapeHtml(t.shortName)}</span>`
+      : `<a href="/team/${t.id}">${escapeHtml(t.shortName)}</a>`
+  ).join('');
+
+  // Driver names in the hero link to their own pages (internal link equity)
+  const driverLinks = team.drivers.map(d => {
+    const dr = DRIVERS.find(x => x.name === d);
+    return dr ? `<a href="/driver/${dr.slug}">${escapeHtml(d)}</a>` : escapeHtml(d);
+  }).join(' &amp; ');
+
+  const main = `
+  <main class="team-main" style="--team-color:${team.color}">
+    <div class="team-container">
+      <div class="team-hero">
+        <div class="team-hero-top">
+          <div class="team-hero-bar"></div>
+          <div class="team-hero-titles">
+            <h1>${escapeHtml(team.shortName)} F1 News 2026</h1>
+            <p class="team-hero-drivers">${driverLinks}</p>
+          </div>
+          ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
+        </div>
+        <nav class="team-nav">${navLinks}</nav>
+      </div>
+      <div class="team-feed">${renderArticleCards(articles, 'No recent news found for this team.')}</div>
+    </div>
+  </main>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+${pageHead({ title, desc, url, ogAlt: `${team.shortName} F1 news on F1 Newsletter`, jsonLd: [breadcrumbLd, teamLd, articleLd] })}
+${pageChrome({ bodyData: `data-page="team" data-team="${team.id}" data-feed="${team.id}"`, mainHTML: main })}
+</html>`;
+}
+
+function driverStanding(driver) {
+  return (standingsCache.data?.drivers || []).find(d => slugify(d.name).includes(driver.slug)) || null;
+}
+
+function renderDriverPage(driver, articles) {
+  const url = `https://www.f1newsletter.com/driver/${driver.slug}`;
+  const team = TEAMS.find(t => t.id === driver.teamId);
+  const teamUrl = `https://www.f1newsletter.com/team/${team.id}`;
+  const st = driverStanding(driver);
+  const posLine = st ? `P${st.pos} in the 2026 Drivers' Championship — ${st.points} points` : '';
+  const latest = articles[0]?.title || '';
+  const title = `${driver.name} F1 News 2026 — Latest Updates`;
+  const desc = trunc(`Latest ${driver.name} F1 news, updated every 15 minutes. ${driver.name} drives for ${team.name} in the 2026 Formula 1 season. ${posLine ? posLine + '. ' : ''}${latest}`, 160);
+
+  const personLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: driver.name,
+    jobTitle: 'Formula 1 driver',
+    affiliation: { '@type': 'SportsTeam', name: team.name, url: teamUrl },
+    url
+  };
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
+      { '@type': 'ListItem', position: 2, name: `${driver.name} News`, item: url }
+    ]
+  };
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${driver.name} F1 2026 News`,
+    url,
+    numberOfItems: articles.length,
+    itemListElement: articles.map((a, i) => ({
+      '@type': 'ListItem', position: i + 1,
+      item: { '@type': 'Article', headline: a.title, url: a.link, datePublished: a.published, publisher: { '@type': 'Organization', name: a.source } }
+    }))
+  };
+
+  // Nav: all drivers as chips, sorted by championship standing, current highlighted
+  const ordered = [...DRIVERS].sort((a, b) => {
+    const pa = driverStanding(a)?.pos ?? 99, pb = driverStanding(b)?.pos ?? 99;
+    return parseInt(pa) - parseInt(pb);
+  });
+  const navLinks = ordered.map(d => {
+    const short = d.name.split(' ').slice(-1)[0];
+    return d.slug === driver.slug
+      ? `<span class="nav-cur">${escapeHtml(short)}</span>`
+      : `<a href="/driver/${d.slug}">${escapeHtml(short)}</a>`;
+  }).join('');
+
+  const main = `
+  <main class="team-main" style="--team-color:${team.color}">
+    <div class="team-container">
+      <div class="team-hero">
+        <div class="team-hero-top">
+          <div class="team-hero-bar"></div>
+          <div class="team-hero-titles">
+            <h1>${escapeHtml(driver.name)} F1 News 2026</h1>
+            <p class="team-hero-drivers"><a href="${'/team/' + team.id}">${escapeHtml(team.name)}</a></p>
+          </div>
+          ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
+        </div>
+        <nav class="team-nav">${navLinks}</nav>
+      </div>
+      <div class="team-feed">${renderArticleCards(articles, `No recent news found for ${driver.name}.`)}</div>
+    </div>
+  </main>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+${pageHead({ title, desc, url, ogAlt: `${driver.name} F1 news on F1 Newsletter`, jsonLd: [breadcrumbLd, personLd, articleLd] })}
+${pageChrome({ bodyData: `data-page="driver" data-team="${team.id}" data-feed="${driver.slug}"`, mainHTML: main })}
+</html>`;
+}
+
+function renderGpPage(race, articles) {
+  const slug = gpSlug(race);
+  const url = `https://www.f1newsletter.com/gp/${slug}`;
+  const gpDate = race.sessions.gp ? new Date(race.sessions.gp) : null;
+  const dateStr = gpDate ? gpDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const title = `${race.name} Grand Prix 2026 — Schedule & News`;
+  const desc = trunc(`${race.name} Grand Prix 2026 at ${race.location}: full session schedule (practice, qualifying, race) with start times${dateStr ? `, race on ${dateStr}` : ''}, plus the latest news. Updated every 15 minutes.`, 160);
+
+  const country = GP_COUNTRY[race.name];
+  const gpEnd = gpDate ? new Date(gpDate.getTime() + 2 * 60 * 60 * 1000) : null;
+  const eventLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsEvent',
+    name: `Formula 1 ${race.name} Grand Prix 2026`,
+    ...(gpDate ? { startDate: race.sessions.gp, endDate: gpEnd.toISOString() } : {}),
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    sport: 'Motorsport',
+    image: 'https://www.f1newsletter.com/og-image.png',
+    location: {
+      '@type': 'Place',
+      name: `${race.location || race.name} Circuit`,
+      address: { '@type': 'PostalAddress', addressLocality: race.location || race.name, ...(country ? { addressCountry: country } : {}) }
+    },
+    organizer: { '@type': 'Organization', name: 'Formula 1', url: 'https://www.formula1.com' },
+    url
+  };
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
+      { '@type': 'ListItem', position: 2, name: `${race.name} GP 2026`, item: url }
+    ]
+  };
+
+  // Session schedule table (server-rendered, UTC; local times added by app.js)
+  const order = ['fp1', 'fp2', 'fp3', 'sprintQualifying', 'sprint', 'qualifying', 'gp'];
+  const rows = order.filter(k => race.sessions[k]).map(k => {
+    const dt = new Date(race.sessions[k]);
+    const day = dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const time = dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+    return `<tr><td>${escapeHtml(SESSION_LABELS[k] || k)}</td><td>${day}</td><td data-utc="${dt.toISOString()}">${time} UTC</td></tr>`;
+  }).join('');
+  const scheduleTable = rows ? `<div class="gp-schedule">
+    <table class="gp-table"><thead><tr><th>Session</th><th>Day</th><th>Start (UTC)</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>` : '';
+
+  // Nav: upcoming GPs as chips
+  const now = new Date();
+  const upcoming = (calendarCache.data?.races || []).filter(r => r.sessions.gp && new Date(r.sessions.gp) > now).slice(0, 12);
+  const navLinks = upcoming.map(r => {
+    const s = gpSlug(r);
+    return s === slug ? `<span class="nav-cur">${escapeHtml(r.name)}</span>` : `<a href="/gp/${s}">${escapeHtml(r.name)}</a>`;
+  }).join('');
+
+  const posLine = dateStr ? `Race day: ${dateStr}` : '';
+  const main = `
+  <main class="team-main" style="--team-color:#e10600">
+    <div class="team-container">
+      <div class="team-hero">
+        <div class="team-hero-top">
+          <div class="team-hero-bar"></div>
+          <div class="team-hero-titles">
+            <h1>${escapeHtml(race.name)} Grand Prix 2026</h1>
+            <p class="team-hero-drivers">${escapeHtml(race.location || '')}${race.round ? ` · Round ${race.round}` : ''}</p>
+          </div>
+          ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
+        </div>
+        ${navLinks ? `<nav class="team-nav">${navLinks}</nav>` : ''}
+      </div>
+      ${scheduleTable}
+      <div class="team-feed">${renderArticleCards(articles, `No recent news found for the ${race.name} Grand Prix yet.`)}</div>
+    </div>
+  </main>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+${pageHead({ title, desc, url, ogAlt: `${race.name} Grand Prix 2026 schedule on F1 Newsletter`, jsonLd: [breadcrumbLd, eventLd] })}
+${pageChrome({ bodyData: `data-page="gp" data-feed="${slug}"`, mainHTML: main })}
 </html>`;
 }
 
@@ -1261,6 +1552,38 @@ app.get('/team/:id', async (req, res) => {
   }
 });
 
+app.get('/driver/:slug', async (req, res) => {
+  const driver = DRIVER_BY_SLUG[req.params.slug];
+  if (!driver) return res.status(404).send('Driver not found');
+  try {
+    const newsData = await getNewsData().catch(() => cache.data);
+    const articles = (newsData?.driverNews?.[driver.slug] || []).slice(0, 30);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', articles.length ? 'public, max-age=120' : 'no-store');
+    res.send(renderDriverPage(driver, articles));
+  } catch (err) {
+    console.error('Driver page failed:', err.message);
+    res.status(503).set('Retry-After', '120').send('Temporarily unavailable — please retry shortly.');
+  }
+});
+
+app.get('/gp/:slug', async (req, res) => {
+  try {
+    if (!calendarCache.data) await fetchNextSession();
+    const race = (calendarCache.data?.races || []).find(r => gpSlug(r) === req.params.slug);
+    if (!race) return res.status(404).send('Grand Prix not found');
+    await getNewsData().catch(() => cache.data);   // ensure cache.data.latest exists
+    const articles = gpArticles(race);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    // Schedule is stable → cache even when there is no news yet
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(renderGpPage(race, articles));
+  } catch (err) {
+    console.error('GP page failed:', err.message);
+    res.status(503).set('Retry-After', '120').send('Temporarily unavailable — please retry shortly.');
+  }
+});
+
 // ── DYNAMIC SITEMAP ──────────────────────────────────────────────────────────
 app.get('/sitemap.xml', (req, res) => {
   // Real lastmod from cache data — an always-today lastmod is a signal
@@ -1277,6 +1600,19 @@ app.get('/sitemap.xml', (req, res) => {
         lastmod: d && !isNaN(d) ? d.toISOString().slice(0, 10) : newsDate
       };
     }),
+    ...DRIVERS.map(dr => {
+      const newest = cache.data?.driverNews?.[dr.slug]?.[0]?.published;
+      const d = newest ? new Date(newest) : null;
+      return {
+        loc: `https://www.f1newsletter.com/driver/${dr.slug}`,
+        changefreq: 'hourly', priority: '0.7',
+        lastmod: d && !isNaN(d) ? d.toISOString().slice(0, 10) : newsDate
+      };
+    }),
+    ...(calendarCache.data?.races || []).map(r => ({
+      loc: `https://www.f1newsletter.com/gp/${gpSlug(r)}`,
+      changefreq: 'weekly', priority: '0.6'
+    })),
     { loc: 'https://www.f1newsletter.com/about',   changefreq: 'monthly', priority: '0.3' },
     { loc: 'https://www.f1newsletter.com/privacy', changefreq: 'monthly', priority: '0.3' },
   ];
@@ -1291,6 +1627,43 @@ ${urls.map(u => `  <url>
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.send(xml);
+});
+
+// ── OUTPUT RSS FEED ──────────────────────────────────────────────────────────
+function escapeXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+app.get('/feed.xml', async (req, res) => {
+  try {
+    const data = await getNewsData().catch(() => cache.data);
+    const items = (data?.latest || []).slice(0, 50);
+    const built = data?.fetchedAt || new Date().toISOString();
+    const body = items.map(a => `    <item>
+      <title>${escapeXml(a.title)}</title>
+      <link>${escapeXml(a.link)}</link>
+      <guid isPermaLink="false">${escapeXml(a.id)}</guid>
+      <dc:creator>${escapeXml(a.source || 'F1 Newsletter')}</dc:creator>
+      <pubDate>${new Date(a.published).toUTCString()}</pubDate>${a.summary ? `\n      <description>${escapeXml(a.summary)}</description>` : ''}
+    </item>`).join('\n');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>F1 Newsletter — Latest F1 2026 News</title>
+    <link>https://www.f1newsletter.com</link>
+    <atom:link href="https://www.f1newsletter.com/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Aggregated Formula 1 2026 headlines from 15+ motorsport sources, updated every 15 minutes.</description>
+    <language>en-us</language>
+    <lastBuildDate>${new Date(built).toUTCString()}</lastBuildDate>
+${body}
+  </channel>
+</rss>`;
+    res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    res.send(xml);
+  } catch (err) {
+    res.status(500).send('feed unavailable');
+  }
 });
 
 // ── PWA: service worker must revalidate fast so updates land on next visit ───
