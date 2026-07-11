@@ -276,6 +276,13 @@ function skeletonCards(n = 4) {
     </div>`).join('');
 }
 
+// Driver page slug = ASCII surname (matches the server's slugify(kw[0])).
+// e.g. "Nico Hülkenberg" → "hulkenberg", "Andrea Kimi Antonelli" → "antonelli"
+function driverSlug(name) {
+  return name.split(' ').slice(-1)[0].toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
+}
+
 function renderColumns(teams) {
   const scroll = document.getElementById('columnsScroll');
   scroll.innerHTML = '';
@@ -286,11 +293,14 @@ function renderColumns(teams) {
     col.style.setProperty('--team-color', team.color);
 
     const driverSpans = team.drivers
-      .map(d => `<span>${d}</span>`)
+      .map(d => `<a class="driver-link" href="/driver/${driverSlug(d)}" title="${escHtml(d)} — driver news">${escHtml(d)}</a>`)
       .join('<span style="color:var(--text-dim)"> · </span>');
 
+    // Header: whole tab links to the team (stretched .column-header-hit), but
+    // driver names sit above it and link to each driver's own page.
     col.innerHTML = `
-      <a class="column-header" href="/team/${team.id}" title="${team.name} — full news page">
+      <div class="column-header">
+        <a class="column-header-hit" href="/team/${team.id}" aria-label="${escHtml(team.name)} news" title="${escHtml(team.name)} — full news page"></a>
         <div class="column-header-top">
           <div class="team-name-row">
             <div class="team-color-bar"></div>
@@ -300,7 +310,7 @@ function renderColumns(teams) {
         </div>
         <div class="team-drivers">${driverSpans}</div>
         <span class="team-header-go" aria-hidden="true">›</span>
-      </a>
+      </div>
       <div class="column-body" id="body-${team.id}">${skeletonCards()}</div>
     `;
     scroll.appendChild(col);
