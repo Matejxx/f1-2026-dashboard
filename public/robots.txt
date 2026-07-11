@@ -1,4 +1,9 @@
 User-agent: *
+Allow: /api/news
+Allow: /api/standings
+Allow: /api/next-session
+Allow: /api/calendar
+Allow: /api/likes
 Allow: /
 Disallow: /api/
 

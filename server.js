@@ -10,6 +10,8 @@ const PORT = process.env.PORT || 3000;
 
 // 301 non-www → www (duplicate-content consolidation, matches canonical)
 app.use((req, res, next) => {
+  // HSTS: browsers skip the http→https hop on repeat visits
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   if (req.headers.host === 'f1newsletter.com') {
     return res.redirect(301, `https://www.f1newsletter.com${req.originalUrl}`);
   }
@@ -286,6 +288,16 @@ const SESSION_DURATION_MIN = {
 let calendarCache = { data: null, timestamp: 0 };
 const CALENDAR_TTL = 60 * 60 * 1000;
 
+// Race name (sportstimes 2026.json) → ISO country code, for SportsEvent JSON-LD
+const GP_COUNTRY = {
+  'Australian': 'AU', 'Chinese': 'CN', 'Japanese': 'JP', 'Miami': 'US',
+  'Canadian': 'CA', 'Monaco': 'MC', 'Barcelona-Catalunya': 'ES', 'Austrian': 'AT',
+  'British': 'GB', 'Belgian': 'BE', 'Hungarian': 'HU', 'Dutch': 'NL',
+  'Italian': 'IT', 'Spanish': 'ES', 'Azerbaijan': 'AZ', 'Singapore': 'SG',
+  'United States': 'US', 'Mexican': 'MX', 'Brazilian': 'BR', 'Las Vegas': 'US',
+  'Qatar': 'QA', 'Abu Dhabi': 'AE'
+};
+
 async function fetchNextSession() {
   const now = Date.now();
   if (!calendarCache.data || (now - calendarCache.timestamp) > CALENDAR_TTL) {
@@ -312,6 +324,7 @@ async function fetchNextSession() {
         return {
           session: SESSION_LABELS[key] || key,
           gp: gpName.replace(' Grand Prix', ' GP'),
+          raceName: race.name,
           location: race.location || '',
           round: race.round,
           startISO: start.toISOString(),
@@ -569,9 +582,14 @@ app.post('/api/like', (req, res) => {
 const fs = require('fs').promises;
 const HTML_PATH = path.join(__dirname, 'public/index.html');
 let htmlTemplate = null;
-// Cache-busting token — changes on every deploy (process restart),
-// so long-cached app.js/style.css refresh immediately for returning visitors.
-const BUILD = Date.now().toString(36);
+// Cache-busting token derived from asset content — changes only when app.js or
+// style.css actually change, so restarts/redeploys of identical code don't
+// needlessly invalidate every client's cache.
+const crypto = require('crypto');
+const BUILD = crypto.createHash('md5')
+  .update(require('fs').readFileSync(path.join(__dirname, 'public/app.js')))
+  .update(require('fs').readFileSync(path.join(__dirname, 'public/style.css')))
+  .digest('hex').slice(0, 8);
 
 async function getHtml() {
   if (!htmlTemplate) htmlTemplate = await fs.readFile(HTML_PATH, 'utf8');
@@ -605,32 +623,18 @@ function trunc(str, len) {
 }
 
 // ── DYNAMIC TITLE & DESCRIPTION ───────────────────────────────────────────────
-function buildDynamicTitle(nextSession, newsData, standingsData) {
-  const parts = [];
-
-  // Part 1: "F1 Monaco GP 2026" style — based on upcoming race weekend
+// Title must be deterministic and ≤60 chars: per-request randomness makes Google
+// rewrite titles, and everything past ~60 chars is truncated in SERPs. Headlines
+// belong in the description/body, never here. Changes only once per race week.
+function buildDynamicTitle(nextSession) {
   if (nextSession?.gp) {
     const gpName = nextSession.gp
-      .replace(/ GP$/, '')           // remove trailing "GP" if present
-      .replace(/ Grand Prix$/, '');  // remove "Grand Prix" if present
-    const ms = new Date(nextSession.startISO) - Date.now();
-    const suffix = ms < 0 ? '🔴 LIVE' : '2026';
-    parts.push(`F1 ${gpName} GP ${suffix}`);
-  } else {
-    parts.push('F1 2026');
+      .replace(/ GP$/, '')
+      .replace(/ Grand Prix$/, '');
+    const live = new Date(nextSession.startISO) - Date.now() < 0;
+    return `F1 News Today — ${gpName} GP 2026${live ? ' LIVE' : ''} | F1Newsletter.com`;
   }
-
-  // Part 2: latest headline from a random team out of top 4 constructors
-  if (newsData && standingsData?.constructors?.length) {
-    const top4 = standingsData.constructors.slice(0, 4);
-    const picked = top4[Math.floor(Math.random() * top4.length)];
-    const id = findTeamId(picked?.name);
-    const art = id && (newsData.news[id] || [])[0];
-    if (art) parts.push(trunc(art.title, 60));
-  }
-
-  parts.push('F1Newsletter.com');
-  return parts.join(' | ');
+  return 'F1 News Today — Live Standings & Results | F1Newsletter.com';
 }
 
 function buildDynamicDesc(nextSession, newsData, standingsData) {
@@ -638,25 +642,21 @@ function buildDynamicDesc(nextSession, newsData, standingsData) {
 
   if (standingsData?.drivers?.[0]) {
     const d = standingsData.drivers[0];
-    desc += `F1 2026 championship leader: ${d.name} (${d.points} pts, ${d.constructor || 'F1'}). `;
+    desc += `F1 2026 leader: ${d.name} (${d.points} pts, ${d.constructor || 'F1'}). `;
   }
   if (nextSession?.session) {
-    desc += `Next: ${nextSession.session} in ${nextSession.gp}. `;
+    desc += `Next: ${nextSession.session}, ${nextSession.gp} GP. `;
   }
 
-  // Add 1-2 short headlines
-  if (newsData && standingsData?.constructors) {
-    const snippets = [];
-    for (const con of (standingsData.constructors || []).slice(0, 2)) {
-      const id = findTeamId(con.name);
-      const art = id && (newsData.news[id] || [])[0];
-      if (art) snippets.push(trunc(art.title, 60));
-    }
-    if (snippets.length) desc += snippets.join(' | ') + ' ';
+  // One headline from the constructor leader (deterministic, unlike the title)
+  if (newsData && standingsData?.constructors?.[0]) {
+    const id = findTeamId(standingsData.constructors[0].name);
+    const art = id && (newsData.news[id] || [])[0];
+    if (art) desc += trunc(art.title, 60) + ' ';
   }
 
-  desc += '— Updated every 15 minutes.';
-  return desc.slice(0, 200);
+  desc += '— Latest F1 news today, updated every 15 minutes.';
+  return trunc(desc, 160);
 }
 
 // ── FAQ JSON-LD ───────────────────────────────────────────────────────────────
@@ -830,14 +830,6 @@ function buildSSRCalendar() {
   }
   noscript += '</ol></section></noscript>';
 
-  const GP_COUNTRY = {
-    'Australian':'AU','Chinese':'CN','Japanese':'JP','Bahrain':'BH',
-    'Saudi Arabian':'SA','Miami':'US','Emilia Romagna':'IT','Monaco':'MC',
-    'Spanish':'ES','Canadian':'CA','Austrian':'AT','British':'GB',
-    'Belgian':'BE','Hungarian':'HU','Dutch':'NL','Italian':'IT',
-    'Azerbaijan':'AZ','Singapore':'SG','United States':'US','Mexico City':'MX',
-    'São Paulo':'BR','Las Vegas':'US','Qatar':'QA','Abu Dhabi':'AE'
-  };
   // JSON-LD ItemList of upcoming events
   const ld = {
     '@context': 'https://schema.org',
@@ -849,7 +841,7 @@ function buildSSRCalendar() {
     itemListElement: upcoming.map((r, i) => {
       const gpStart = new Date(r.sessions.gp);
       const gpEnd   = new Date(gpStart.getTime() + 2 * 60 * 60 * 1000);
-      const country = GP_COUNTRY[r.name] || 'ZZ';
+      const country = GP_COUNTRY[r.name];
       return {
         '@type': 'ListItem',
         position: i + 1,
@@ -868,7 +860,7 @@ function buildSSRCalendar() {
             address: {
               '@type': 'PostalAddress',
               addressLocality: r.location || r.name,
-              addressCountry: country
+              ...(country ? { addressCountry: country } : {})
             }
           },
           organizer: { '@type': 'Organization', name: 'Formula 1', url: 'https://www.formula1.com' },
@@ -886,35 +878,37 @@ app.get('/', async (req, res) => {
   try {
     const [html, nextSession] = await Promise.all([getHtml(), fetchNextSession().catch(() => null)]);
 
-    // SportsEvent JSON-LD (next race) — all optional fields included
+    // SportsEvent JSON-LD (next race). No offers/performer — inventing them
+    // violates Google's Event guidelines (spammy-markup manual-action risk).
     let dynamicLd = '';
     if (nextSession?.session) {
-      const gpName = nextSession.gp.replace(' GP', ' Grand Prix');
-      const isRace = nextSession.session === 'Race';
-      dynamicLd = `<script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SportsEvent",
-"name":"Formula 1 ${escapeJson(gpName)} 2026",
-"description":"Formula 1 2026 ${escapeJson(gpName)} — ${escapeJson(nextSession.session)} starts ${new Date(nextSession.startISO).toUTCString()}",
-"startDate":"${nextSession.startISO}",
-"endDate":"${nextSession.endISO}",
-"eventStatus":"https://schema.org/EventScheduled",
-"eventAttendanceMode":"https://schema.org/MixedEventAttendanceMode",
-"sport":"Motorsport",
-"image":"https://www.formula1.com/content/dam/fom-website/races/2026/${escapeJson(nextSession.gp.toLowerCase().replace(/\s+/g,'-'))}/circuit.png",
-"location":{
-  "@type":"Place",
-  "name":"${escapeJson(nextSession.location || nextSession.gp)} Circuit",
-  "address":{
-    "@type":"PostalAddress",
-    "addressLocality":"${escapeJson(nextSession.location || nextSession.gp)}",
-    "addressCountry":"MC"
-  }
-},
-"organizer":{"@type":"Organization","name":"Formula 1","url":"https://www.formula1.com"},
-"performer":{"@type":"SportsTeam","name":"Formula 1 Teams"},
-"offers":{"@type":"Offer","url":"https://www.formula1.com/en/subscribe-to-f1-tv","price":"9.99","priceCurrency":"USD","availability":"https://schema.org/InStock","validFrom":"2026-01-01T00:00:00Z"},
-"url":"https://www.f1newsletter.com"}
-</script>`;
+      // nextSession.gp is the bare race name ("Belgian") — append "Grand Prix"
+      const gpName = `${nextSession.gp.replace(/ GP$/, '')} Grand Prix`;
+      const country = GP_COUNTRY[nextSession.raceName];
+      const ev = {
+        '@context': 'https://schema.org',
+        '@type': 'SportsEvent',
+        name: `Formula 1 ${gpName} 2026`,
+        description: `Formula 1 2026 ${gpName} — ${nextSession.session} starts ${new Date(nextSession.startISO).toUTCString()}`,
+        startDate: nextSession.startISO,
+        endDate: nextSession.endISO,
+        eventStatus: 'https://schema.org/EventScheduled',
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        sport: 'Motorsport',
+        image: 'https://www.f1newsletter.com/og-image.png',
+        location: {
+          '@type': 'Place',
+          name: `${nextSession.location || nextSession.gp} Circuit`,
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: nextSession.location || nextSession.gp,
+            ...(country ? { addressCountry: country } : {})
+          }
+        },
+        organizer: { '@type': 'Organization', name: 'Formula 1', url: 'https://www.formula1.com' },
+        url: 'https://www.f1newsletter.com'
+      };
+      dynamicLd = `<script type="application/ld+json">${JSON.stringify(ev)}</script>`;
     }
 
     // All dynamic data from caches
@@ -932,7 +926,7 @@ app.get('/', async (req, res) => {
     const ssrCalendar  = buildSSRCalendar();
 
     // Dynamic title + description
-    const dynTitle = escapeHtml(buildDynamicTitle(nextSession, newsData, standData));
+    const dynTitle = escapeHtml(buildDynamicTitle(nextSession));
     const dynDesc  = escapeHtml(buildDynamicDesc(nextSession, newsData, standData));
 
     // H1 for noscript (SEO hygiene)
@@ -966,6 +960,8 @@ function escapeJson(str) {
 
 app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public/privacy.html')));
 app.get('/about',   (req, res) => res.sendFile(path.join(__dirname, 'public/about.html')));
+// express.static would serve these as duplicates of /about and /privacy
+app.get(['/about.html', '/privacy.html'], (req, res) => res.redirect(301, req.path.replace('.html', '')));
 
 // ── TEAM SEO PAGES ───────────────────────────────────────────────────────────
 // Server-rendered landing page per team — targets "Ferrari F1 news" etc.
@@ -1009,13 +1005,15 @@ function renderTeamPage(team, articles, standing) {
     ? `P${standing.pos} in the 2026 Constructor Championship — ${standing.points} points`
     : '';
   const latest = articles[0]?.title || '';
-  const title = `${team.name} F1 News 2026 — Latest Updates & Standings | F1 Newsletter`;
-  const desc = trunc(`Latest ${team.name} Formula 1 news, updated every 15 minutes. Drivers: ${drivers}. ${posLine ? posLine + '. ' : ''}${latest}`, 200);
+  // shortName, not team.name: full names produce "Alpine F1 F1 News" and push
+  // every title past the ~60-char SERP limit
+  const title = `${team.shortName} F1 News 2026 — Standings & Latest Updates`;
+  const desc = trunc(`Latest ${team.shortName} Formula 1 news, updated every 15 minutes. Drivers: ${drivers}. ${posLine ? posLine + '. ' : ''}${latest}`, 160);
 
   const articleLd = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: `${team.name} F1 2026 News`,
+    name: `${team.shortName} F1 2026 News`,
     url,
     numberOfItems: articles.length,
     itemListElement: articles.map((a, i) => ({
@@ -1035,7 +1033,7 @@ function renderTeamPage(team, articles, standing) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
-      { '@type': 'ListItem', position: 2, name: `${team.name} News`, item: url }
+      { '@type': 'ListItem', position: 2, name: `${team.shortName} News`, item: url }
     ]
   };
   const teamLd = {
@@ -1055,10 +1053,11 @@ function renderTeamPage(team, articles, standing) {
   ).join('');
 
   // Homepage-style article cards (identical markup → identical CSS/JS)
-  const articleCards = articles.length ? articles.map(a => {
+  const articleCards = articles.length ? articles.map((a, i) => {
     const count = getCount(a.id);
+    // First card is above the fold — likely the LCP element; don't lazy-load it
     const img = a.image
-      ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+      ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" ${i === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} onerror="this.remove()">`
       : '';
     return `
       <a class="article" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
@@ -1067,7 +1066,7 @@ function renderTeamPage(team, articles, standing) {
           <span class="article-time">${timeAgoServer(a.published)}</span>
         </div>
         <div class="article-row">
-          <div class="article-title">${escapeHtml(a.title)}</div>
+          <h2 class="article-title">${escapeHtml(a.title)}</h2>
           <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escapeHtml(a.id)}" title="Worth reading">
             ${LIKE_SVG}<span class="lc">${count > 0 ? count : ''}</span>
           </button>
@@ -1081,8 +1080,6 @@ function renderTeamPage(team, articles, standing) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-EJGYT7J51P"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-EJGYT7J51P');</script>
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(desc)}">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
@@ -1092,8 +1089,15 @@ function renderTeamPage(team, articles, standing) {
 <meta property="og:description" content="${escapeHtml(desc)}">
 <meta property="og:url" content="${url}">
 <meta property="og:site_name" content="F1 Newsletter">
+<meta property="og:locale" content="en_US">
 <meta property="og:image" content="https://www.f1newsletter.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${escapeHtml(team.shortName)} F1 news on F1 Newsletter">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escapeHtml(title)}">
+<meta name="twitter:description" content="${escapeHtml(desc)}">
+<meta name="twitter:site" content="@f1newsletter">
 <meta name="twitter:image" content="https://www.f1newsletter.com/og-image.png">
 <meta name="theme-color" content="#0e1117">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -1108,6 +1112,8 @@ function renderTeamPage(team, articles, standing) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EJGYT7J51P"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-EJGYT7J51P');</script>
 <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
 <script type="application/ld+json">${JSON.stringify(teamLd)}</script>
 <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
@@ -1147,7 +1153,7 @@ function renderTeamPage(team, articles, standing) {
         <div class="team-hero-top">
           <div class="team-hero-bar"></div>
           <div class="team-hero-titles">
-            <h1>${escapeHtml(team.name)} F1 News 2026</h1>
+            <h1>${escapeHtml(team.shortName)} F1 News 2026</h1>
             <p class="team-hero-drivers">${escapeHtml(drivers)}</p>
           </div>
           ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
@@ -1249,19 +1255,28 @@ app.get('/team/:id', async (req, res) => {
     res.send(renderTeamPage(team, articles, standing));
   } catch (err) {
     console.error('Team page failed:', err.message);
-    res.redirect(302, '/');
+    // 503, not a redirect: a 302 to '/' teaches Google the URL duplicates
+    // the homepage; 503 + Retry-After says "transient, come back"
+    res.status(503).set('Retry-After', '120').send('Temporarily unavailable — please retry shortly.');
   }
 });
 
 // ── DYNAMIC SITEMAP ──────────────────────────────────────────────────────────
 app.get('/sitemap.xml', (req, res) => {
-  const today = new Date().toISOString().slice(0, 10);
+  // Real lastmod from cache data — an always-today lastmod is a signal
+  // Google detects as inaccurate and learns to ignore
+  const newsDate = cache.timestamp ? new Date(cache.timestamp).toISOString().slice(0, 10) : null;
   const urls = [
-    { loc: 'https://www.f1newsletter.com/', changefreq: 'always', priority: '1.0', lastmod: today },
-    ...TEAMS.map(t => ({
-      loc: `https://www.f1newsletter.com/team/${t.id}`,
-      changefreq: 'hourly', priority: '0.8', lastmod: today
-    })),
+    { loc: 'https://www.f1newsletter.com/', changefreq: 'always', priority: '1.0', lastmod: newsDate },
+    ...TEAMS.map(t => {
+      const newest = cache.data?.news?.[t.id]?.[0]?.published;
+      const d = newest ? new Date(newest) : null;
+      return {
+        loc: `https://www.f1newsletter.com/team/${t.id}`,
+        changefreq: 'hourly', priority: '0.8',
+        lastmod: d && !isNaN(d) ? d.toISOString().slice(0, 10) : newsDate
+      };
+    }),
     { loc: 'https://www.f1newsletter.com/about',   changefreq: 'monthly', priority: '0.3' },
     { loc: 'https://www.f1newsletter.com/privacy', changefreq: 'monthly', priority: '0.3' },
   ];

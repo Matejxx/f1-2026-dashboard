@@ -368,6 +368,7 @@ h1 {
 }
 
 .article-title {
+  margin: 0; /* headlines are <h2> for SEO — kill the UA heading margin */
   font-size: 13px;
   font-weight: 500;
   line-height: 1.45;

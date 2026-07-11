@@ -326,7 +326,7 @@ function renderArticles(teamId, articles, teamColor) {
 const LIKE_SVG_PATH = 'M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
 function buildArticleCardHTML(a) {
   const imgHtml = a.image
-    ? `<img class="article-img" src="${escHtml(a.image)}" alt="" loading="lazy" onerror="this.remove()">`
+    ? `<img class="article-img" src="${escHtml(a.image)}" alt="${escHtml(a.title)}" loading="lazy" onerror="this.remove()">`
     : '';
   const count   = likeCounts[a.id] || 0;
   const isLiked = likedByMe.has(a.id);
@@ -337,7 +337,7 @@ function buildArticleCardHTML(a) {
           <span class="article-time">${timeAgo(a.published)}</span>
         </div>
         <div class="article-row">
-          <div class="article-title">${escHtml(a.title)}</div>
+          <h2 class="article-title">${escHtml(a.title)}</h2>
           <button class="like-btn${count > 0 ? ' liked' : ''}" data-id="${escHtml(a.id)}" title="${isLiked ? 'Remove recommendation' : 'Worth reading'}">
             <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="${LIKE_SVG_PATH}"/></svg>
             <span class="lc">${count > 0 ? count : ''}</span>
