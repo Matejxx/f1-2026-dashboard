@@ -1081,6 +1081,27 @@ h1 {
   gap: 12px;
   align-items: start;
 }
+
+/* Original editorial content block below the news feed */
+.page-about {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  max-width: 820px;
+}
+.page-about h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 12px;
+}
+.page-about p {
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--text-muted);
+  margin: 0 0 14px;
+}
+.page-about p:last-child { margin-bottom: 0; }
 .team-feed.masonry-on {
   display: block;
   position: relative;

@@ -2,6 +2,7 @@ const express     = require('express');
 const RSSParser   = require('rss-parser');
 const path        = require('path');
 const compression = require('compression');
+const { TEAM_CONTENT } = require('./content');
 
 const app = express();
 app.use(compression()); // gzip všetky odpovede
@@ -1064,8 +1065,9 @@ function escapeJson(str) {
 
 app.get('/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public/privacy.html')));
 app.get('/about',   (req, res) => res.sendFile(path.join(__dirname, 'public/about.html')));
-// express.static would serve these as duplicates of /about and /privacy
-app.get(['/about.html', '/privacy.html'], (req, res) => res.redirect(301, req.path.replace('.html', '')));
+app.get('/contact', (req, res) => res.sendFile(path.join(__dirname, 'public/contact.html')));
+// express.static would serve these as duplicates of the clean URLs
+app.get(['/about.html', '/privacy.html', '/contact.html'], (req, res) => res.redirect(301, req.path.replace('.html', '')));
 
 // ── TEAM SEO PAGES ───────────────────────────────────────────────────────────
 // Server-rendered landing page per team — targets "Ferrari F1 news" etc.
@@ -1226,6 +1228,7 @@ function pageChrome({ bodyData, mainHTML }) {
   <!-- Desktop footer -->
   <footer class="footer">
     <a href="/about" class="footer-page-link">About</a>
+    <a href="/contact" class="footer-page-link">Contact</a>
     <a href="/privacy" class="footer-page-link">Privacy</a>
     <span class="footer-email" data-u="online.easysolutions" data-d="gmail.com"></span>
     <span class="footer-label">Support this project</span>
@@ -1277,6 +1280,14 @@ function pageChrome({ bodyData, mainHTML }) {
     }
   </script>
 </body>`;
+}
+
+// Original editorial content block (heading + paragraphs). Returns '' when no
+// content is defined, so pages without a bio simply omit the section.
+function renderAboutSection(heading, paragraphs) {
+  if (!paragraphs || !paragraphs.length) return '';
+  const body = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
+  return `<section class="page-about"><h2>${escapeHtml(heading)}</h2>${body}</section>`;
 }
 
 function renderTeamPage(team, articles, standing) {
@@ -1357,6 +1368,7 @@ function renderTeamPage(team, articles, standing) {
         <nav class="team-nav">${navLinks}</nav>
       </div>
       <div class="team-feed">${renderArticleCards(articles, 'No recent news found for this team.')}</div>
+      ${renderAboutSection(`About ${team.name} in 2026`, TEAM_CONTENT[team.id]?.about)}
     </div>
   </main>`;
 
@@ -1614,6 +1626,7 @@ app.get('/sitemap.xml', (req, res) => {
       changefreq: 'weekly', priority: '0.6'
     })),
     { loc: 'https://www.f1newsletter.com/about',   changefreq: 'monthly', priority: '0.3' },
+    { loc: 'https://www.f1newsletter.com/contact', changefreq: 'monthly', priority: '0.3' },
     { loc: 'https://www.f1newsletter.com/privacy', changefreq: 'monthly', priority: '0.3' },
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
