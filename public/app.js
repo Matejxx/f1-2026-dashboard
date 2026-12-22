@@ -586,7 +586,13 @@ function tickSessionCountdown() {
   const start = new Date(nextSessionData.startISO).getTime();
   const end   = new Date(nextSessionData.endISO).getTime();
 
-  if (now >= start && now < end) {
+  if (nextSessionData.allDay && now < end) {
+    // Pre-season test: only dates are known, so count whole days
+    const DAY = 24 * 60 * 60 * 1000;
+    const label = now < start ? `${Math.ceil((start - now) / DAY)}d` : `Day ${Math.floor((now - start) / DAY) + 1}`;
+    flag.className = 'ns-flag' + (now < start ? '' : ' live');
+    el.innerHTML = `<strong>${nextSessionData.session}</strong> ${nextSessionData.gp} <span class="ns-dash">— </span>${label}`;
+  } else if (now >= start && now < end) {
     // LIVE
     flag.className = 'ns-flag live';
     el.innerHTML = `<strong>${nextSessionData.session}</strong> <span class="ns-live-badge">LIVE</span> — ${nextSessionData.gp}`;

@@ -1138,6 +1138,12 @@ h1 {
   h1 { font-size: 14px; }
   .brand-name { font-size: 14px; }
   .season-badge { display: none; }
+  /* tighter header so the countdown fits next to the back button */
+  .header { padding: 0 10px; gap: 8px; }
+  .header-left { gap: 7px; }
+  .back-logo { padding: 3px 6px; }
+  .next-session { font-size: 11px; }
+  .ns-dash { display: none; }
   .f1-logo:not(.back-logo) { display: none; }
   .team-hero h1 { font-size: 18px; }
   .team-hero-standing { font-size: 11px; padding: 4px 9px; margin-left: 17px; }

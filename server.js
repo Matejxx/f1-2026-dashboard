@@ -386,7 +386,7 @@ const GP_COUNTRY = {
 // Official pre-season tests by season (the calendar source only lists races).
 // Dates only: F1 has not published the daily running hours.
 const PRE_SEASON_TESTS = {
-  2027: [{ name: 'Pre-Season Test', location: 'Bahrain', start: '2027-02-24', end: '2027-02-27' }]
+  2027: [{ name: 'Pre-Season Test', location: 'Bahrain', start: '2027-02-24', end: '2027-02-27', utcOffset: '+03:00' }]
 };
 
 async function fetchSeason(year) {
@@ -473,9 +473,28 @@ async function fetchNextSession() {
   return null;
 }
 
+// Pre-season test as a header-countdown entry. allDay: only dates are known, so
+// the client counts whole days. SEO markup keeps using the next race session.
+function nextTest() {
+  const now = Date.now();
+  for (const t of PRE_SEASON_TESTS[calendarCache.season] || []) {
+    const start = new Date(`${t.start}T00:00:00${t.utcOffset}`);
+    const end = new Date(new Date(`${t.end}T00:00:00${t.utcOffset}`).getTime() + 24 * 60 * 60 * 1000);
+    if (end.getTime() <= now) continue;
+    return {
+      session: 'Testing', gp: t.location, location: t.location, season: calendarCache.season,
+      startISO: start.toISOString(), endISO: end.toISOString(),
+      isLive: start.getTime() <= now, allDay: true
+    };
+  }
+  return null;
+}
+
 app.get('/api/next-session', async (req, res) => {
   try {
-    const data = await fetchNextSession();
+    const race = await fetchNextSession();
+    const test = nextTest();
+    const data = test && (!race || test.startISO < race.startISO) ? test : race;
     res.json(data || { session: null });
   } catch (err) {
     console.warn('Next session fetch failed:', err.message);
