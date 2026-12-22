@@ -621,7 +621,7 @@ h1 {
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
-  width: 52px;
+  width: 58px;
   text-align: right;
 }
 .cal-row.next .cal-date { color: #e10600; font-weight: 600; }
@@ -639,6 +639,7 @@ h1 {
 .cal-sprint:empty {
   background: none;
 }
+.cal-test { color: #7fb4ff; background: rgba(88,166,255,.12); }
 
 /* ── FOOTER ──────────────────────────────────────────── */
 .footer {

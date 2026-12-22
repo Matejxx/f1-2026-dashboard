@@ -18,12 +18,28 @@ async function loadCalendar() {
   return calCache;
 }
 
+// "2027-02-24" + "2027-02-27" → "24–27 Feb" (plain dates, no timezone shift)
+function formatTestDates(start, end) {
+  const fmt = (iso, opts) => new Date(iso).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' });
+  const full = { day: 'numeric', month: 'short' };
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${fmt(start, sameMonth ? { day: 'numeric' } : full)}–${fmt(end, full)}`;
+}
+
 let calOverlay = null;
 
 function buildCalRows(data) {
   const now = new Date();
-  const nextIdx = data.races.findIndex(r => r.fp1 && new Date(r.fp1) > now);
-  return data.races.map((r, i) => {
+  const tests = data.tests || [];
+  const nextTest = tests.findIndex(t => new Date(`${t.end}T23:59:59Z`) > now);
+  const nextIdx = nextTest >= 0 ? -1 : data.races.findIndex(r => r.fp1 && new Date(r.fp1) > now);
+  const testRows = tests.map((t, i) => `<div class="cal-row ${i === nextTest ? 'next' : ''}">
+      <span class="cal-round">T</span>
+      <span class="cal-name">${t.name}</span>
+      <span class="cal-sprint cal-test">${t.location}</span>
+      <span class="cal-date">${formatTestDates(t.start, t.end)}</span>
+    </div>`).join('');
+  return testRows + data.races.map((r, i) => {
     const isNext = i === nextIdx;
     const sprint = `<span class="cal-sprint">${r.sprint ? 'Sprint' : ''}</span>`;
     return `<div class="cal-row ${isNext ? 'next' : ''}">

@@ -383,6 +383,12 @@ const GP_COUNTRY = {
   'Bahrain Grand Prix (Malaysia)': 'MY'
 };
 
+// Official pre-season tests by season (the calendar source only lists races).
+// Dates only: F1 has not published the daily running hours.
+const PRE_SEASON_TESTS = {
+  2027: [{ name: 'Pre-Season Test', location: 'Bahrain', start: '2027-02-24', end: '2027-02-27' }]
+};
+
 async function fetchSeason(year) {
   const res = await fetchWithTimeout(`https://raw.githubusercontent.com/sportstimes/f1/main/_db/f1/${year}.json`);
   if (!res.ok) return null;
@@ -499,7 +505,7 @@ app.get('/api/calendar', async (req, res) => {
         upcoming: fp1Date ? fp1Date > now : false
       };
     });
-    res.json({ races: formatted, season: calendarCache.season });
+    res.json({ races: formatted, tests: PRE_SEASON_TESTS[calendarCache.season] || [], season: calendarCache.season });
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch calendar' });
   }
@@ -511,6 +517,10 @@ let standingsCache = { data: null, timestamp: 0 };
 const STANDINGS_TTL  = 30 * 60 * 1000;
 const FETCH_TIMEOUT  = 10 * 1000;
 const STANDINGS_FILE = path.join(__dirname, 'standings_cache.json');
+// Final 2026 standings, committed to the repo: Railway's disk is wiped on every
+// deploy and Jolpica answers its servers with 403, so a fresh deploy would
+// otherwise have no standings at all.
+const STANDINGS_SNAPSHOT = path.join(__dirname, 'standings_2026_final.json');
 
 // Persist standings to disk (survives process restarts)
 async function saveStandingsToDisk(data) {
@@ -519,10 +529,10 @@ async function saveStandingsToDisk(data) {
 
 // Load standings from disk (fallback when Jolpica is down)
 async function loadStandingsFromDisk() {
-  try {
-    const raw = await fs.readFile(STANDINGS_FILE, 'utf8');
-    return JSON.parse(raw);
-  } catch (_) { return null; }
+  for (const file of [STANDINGS_FILE, STANDINGS_SNAPSHOT]) {
+    try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch (_) {}
+  }
+  return null;
 }
 
 // Pre-load disk cache on startup
@@ -975,6 +985,10 @@ function buildSSRCalendar() {
 
   // Noscript list
   let noscript = `<noscript><section id="f1-calendar-seo"><h2>F1 ${calendarCache.season} Race Calendar — Upcoming Grand Prix</h2><ol>\n`;
+  for (const t of PRE_SEASON_TESTS[calendarCache.season] || []) {
+    if (new Date(`${t.end}T23:59:59Z`) < now) continue;
+    noscript += `<li>F1 ${calendarCache.season} ${escapeHtml(t.name)} — ${escapeHtml(t.location)} — ${t.start} to ${t.end}</li>\n`;
+  }
   for (const r of upcoming) {
     const gp = new Date(r.sessions.gp);
     const dateStr = gp.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
