@@ -69,7 +69,7 @@ function createCalMobile(data) {
   popup.className = 'cal-popup';
   popup.innerHTML = `
     <div class="cal-drawer-header">
-      <span>F1 2026 Calendar</span>
+      <span>F1 ${data.season || ''} Calendar</span>
       <button class="cal-drawer-close" aria-label="Close">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -554,6 +554,7 @@ function formatCountdown(ms) {
   const m = Math.floor((totalSecs % 3600) / 60);
   const s = totalSecs % 60;
 
+  if (d >= 10) return `${d}d`;   // off-season: keep it short enough for the mobile header
   if (d > 0)  return `${d}d ${h}h ${m}m`;
   if (h > 0)  return `${h}h ${m}m`;
   if (m >= 5) return `${m}m`;

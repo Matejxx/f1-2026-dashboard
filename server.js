@@ -368,26 +368,72 @@ const SESSION_DURATION_MIN = {
   qualifying: 60, sprintQualifying: 45, sprint: 30, gp: 120
 };
 
-let calendarCache = { data: null, timestamp: 0 };
+let calendarCache = { data: null, previous: null, season: null, timestamp: 0 };
 const CALENDAR_TTL = 60 * 60 * 1000;
 
-// Race name (sportstimes 2026.json) → ISO country code, for SportsEvent JSON-LD
+// Race name (sportstimes {year}.json) → ISO country code, for SportsEvent JSON-LD
 const GP_COUNTRY = {
   'Australian': 'AU', 'Chinese': 'CN', 'Japanese': 'JP', 'Miami': 'US',
   'Canadian': 'CA', 'Monaco': 'MC', 'Barcelona-Catalunya': 'ES', 'Austrian': 'AT',
   'British': 'GB', 'Belgian': 'BE', 'Hungarian': 'HU', 'Dutch': 'NL',
   'Italian': 'IT', 'Spanish': 'ES', 'Azerbaijan': 'AZ', 'Singapore': 'SG',
   'United States': 'US', 'Mexican': 'MX', 'Brazilian': 'BR', 'Las Vegas': 'US',
-  'Qatar': 'QA', 'Abu Dhabi': 'AE'
+  'Qatar': 'QA', 'Abu Dhabi': 'AE',
+  'Bahrain': 'BH', 'Saudi Arabian': 'SA', 'Portuguese': 'PT', 'Turkish': 'TR',
+  'Bahrain Grand Prix (Malaysia)': 'MY'
 };
 
-async function fetchNextSession() {
-  const now = Date.now();
-  if (!calendarCache.data || (now - calendarCache.timestamp) > CALENDAR_TTL) {
-    const res = await fetch('https://raw.githubusercontent.com/sportstimes/f1/main/_db/f1/2026.json');
-    calendarCache.data = await res.json();
-    calendarCache.timestamp = now;
+async function fetchSeason(year) {
+  const res = await fetchWithTimeout(`https://raw.githubusercontent.com/sportstimes/f1/main/_db/f1/${year}.json`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data?.races?.length ? data : null;
+}
+
+function seasonFinished(data) {
+  const lastGp = Math.max(...data.races.map(r => new Date(r.sessions?.gp || 0).getTime()));
+  return lastGp + SESSION_DURATION_MIN.gp * 60 * 1000 < Date.now();
+}
+
+// Rolls over to next year's calendar by itself once the last race is over (and
+// next year's file is published). The season before it is kept so that GP pages
+// for races dropped from the new calendar keep working instead of 404ing.
+async function loadCalendar() {
+  if (calendarCache.data && Date.now() - calendarCache.timestamp <= CALENDAR_TTL) return;
+  try {
+    let season = new Date().getUTCFullYear();
+    let data = await fetchSeason(season);
+    if (!data) throw new Error(`no ${season} calendar`);
+    let previous = null;
+    if (seasonFinished(data)) {
+      const next = await fetchSeason(season + 1);
+      if (next) { previous = data; data = next; season += 1; }
+    }
+    if (!previous) previous = await fetchSeason(season - 1).catch(() => null);
+    calendarCache = { data, previous, season, timestamp: Date.now() };
+  } catch (err) {
+    if (!calendarCache.data) throw err;   // otherwise keep serving the stale copy
+    console.warn('Calendar refresh failed:', err.message);
   }
+}
+
+// Current calendar first, then last season's (for races no longer on it)
+function findRace(slug) {
+  const bySlug = r => gpSlug(r) === slug;
+  return calendarCache.data?.races.find(bySlug) || calendarCache.previous?.races.find(bySlug);
+}
+
+function raceYear(race) {
+  return race.sessions?.gp ? new Date(race.sessions.gp).getUTCFullYear() : calendarCache.season;
+}
+
+// "Bahrain" → "Bahrain Grand Prix"; leaves names that already contain it alone
+function gpFullName(race) {
+  return /grand prix/i.test(race.name) ? race.name : `${race.name} Grand Prix`;
+}
+
+async function fetchNextSession() {
+  await loadCalendar();
 
   const races = calendarCache.data.races;
   const nowDate = new Date();
@@ -410,6 +456,7 @@ async function fetchNextSession() {
           raceName: race.name,
           location: race.location || '',
           round: race.round,
+          season: calendarCache.season,
           startISO: start.toISOString(),
           endISO: end.toISOString(),
           isLive: start <= nowDate && end > nowDate
@@ -434,7 +481,7 @@ app.get('/api/next-session', async (req, res) => {
 
 app.get('/api/calendar', async (req, res) => {
   try {
-    if (!calendarCache.data) await fetchNextSession();
+    await loadCalendar();
     const races = calendarCache.data?.races || [];
     const now = new Date();
     const formatted = races.map(r => {
@@ -452,7 +499,7 @@ app.get('/api/calendar', async (req, res) => {
         upcoming: fp1Date ? fp1Date > now : false
       };
     });
-    res.json({ races: formatted, season: 2026 });
+    res.json({ races: formatted, season: calendarCache.season });
   } catch (err) {
     res.status(500).json({ error: 'Could not fetch calendar' });
   }
@@ -610,7 +657,7 @@ app.get('/api/feed/:type/:key', async (req, res) => {
     if (req.params.type === 'team')        articles = data?.news?.[req.params.key] || [];
     else if (req.params.type === 'driver') articles = data?.driverNews?.[req.params.key] || [];
     else if (req.params.type === 'gp') {
-      const race = (calendarCache.data?.races || []).find(r => gpSlug(r) === req.params.key);
+      const race = findRace(req.params.key);
       articles = race ? gpArticles(race) : [];
     }
     res.setHeader('Cache-Control', 'public, max-age=60');
@@ -737,7 +784,7 @@ function buildDynamicTitle(nextSession) {
       .replace(/ GP$/, '')
       .replace(/ Grand Prix$/, '');
     const live = new Date(nextSession.startISO) - Date.now() < 0;
-    return `F1 News Today — ${gpName} GP 2026${live ? ' LIVE' : ''} | F1Newsletter.com`;
+    return `F1 News Today — ${gpName} GP ${nextSession.season}${live ? ' LIVE' : ''} | F1Newsletter.com`;
   }
   return 'F1 News Today — Live Standings & Results | F1Newsletter.com';
 }
@@ -785,8 +832,8 @@ function buildFaqLd(nextSession, standingsData) {
   if (nextSession?.session) {
     const dt = new Date(nextSession.startISO).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
     faqs.push({
-      q: 'When is the next Formula 1 2026 race?',
-      a: `The next F1 2026 event is ${nextSession.session} at the ${nextSession.gp} on ${dt}.`
+      q: `When is the next Formula 1 ${nextSession.season} race?`,
+      a: `The next F1 ${nextSession.season} event is ${nextSession.session} at the ${nextSession.gp} on ${dt}.`
     });
   }
   faqs.push({
@@ -927,11 +974,11 @@ function buildSSRCalendar() {
   if (!upcoming.length) return '';
 
   // Noscript list
-  let noscript = '<noscript><section id="f1-calendar-seo"><h2>F1 2026 Race Calendar — Upcoming Grand Prix</h2><ol>\n';
+  let noscript = `<noscript><section id="f1-calendar-seo"><h2>F1 ${calendarCache.season} Race Calendar — Upcoming Grand Prix</h2><ol>\n`;
   for (const r of upcoming) {
     const gp = new Date(r.sessions.gp);
     const dateStr = gp.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    noscript += `<li>${escapeHtml(r.name)} Grand Prix 2026 — ${escapeHtml(r.location || '')} — ${dateStr}</li>\n`;
+    noscript += `<li>${escapeHtml(gpFullName(r))} ${raceYear(r)} — ${escapeHtml(r.location || '')} — ${dateStr}</li>\n`;
   }
   noscript += '</ol></section></noscript>';
 
@@ -939,8 +986,8 @@ function buildSSRCalendar() {
   const ld = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'F1 2026 Grand Prix Calendar',
-    description: 'Upcoming Formula 1 2026 Grand Prix race schedule',
+    name: `F1 ${calendarCache.season} Grand Prix Calendar`,
+    description: `Upcoming Formula 1 ${calendarCache.season} Grand Prix race schedule`,
     url: 'https://www.f1newsletter.com',
     numberOfItems: upcoming.length,
     itemListElement: upcoming.map((r, i) => {
@@ -952,7 +999,7 @@ function buildSSRCalendar() {
         position: i + 1,
         item: {
           '@type': 'SportsEvent',
-          name: `${r.name} Grand Prix 2026`,
+          name: `${gpFullName(r)} ${raceYear(r)}`,
           startDate: r.sessions.gp,
           endDate: gpEnd.toISOString(),
           eventStatus: 'https://schema.org/EventScheduled',
@@ -993,8 +1040,8 @@ app.get('/', async (req, res) => {
       const ev = {
         '@context': 'https://schema.org',
         '@type': 'SportsEvent',
-        name: `Formula 1 ${gpName} 2026`,
-        description: `Formula 1 2026 ${gpName} — ${nextSession.session} starts ${new Date(nextSession.startISO).toUTCString()}`,
+        name: `Formula 1 ${gpName} ${nextSession.season}`,
+        description: `Formula 1 ${nextSession.season} ${gpName} — ${nextSession.session} starts ${new Date(nextSession.startISO).toUTCString()}`,
         startDate: nextSession.startISO,
         endDate: nextSession.endISO,
         eventStatus: 'https://schema.org/EventScheduled',
@@ -1460,18 +1507,20 @@ ${pageChrome({ bodyData: `data-page="driver" data-team="${team.id}" data-feed="$
 
 function renderGpPage(race, articles) {
   const slug = gpSlug(race);
+  const year = raceYear(race);
+  const fullName = gpFullName(race);
   const url = `https://www.f1newsletter.com/gp/${slug}`;
   const gpDate = race.sessions.gp ? new Date(race.sessions.gp) : null;
   const dateStr = gpDate ? gpDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
-  const title = `${race.name} Grand Prix 2026 — Schedule & News`;
-  const desc = trunc(`${race.name} Grand Prix 2026 at ${race.location}: full session schedule (practice, qualifying, race) with start times${dateStr ? `, race on ${dateStr}` : ''}, plus the latest news. Updated every 15 minutes.`, 160);
+  const title = `${fullName} ${year} — Schedule & News`;
+  const desc = trunc(`${fullName} ${year} at ${race.location}: full session schedule (practice, qualifying, race) with start times${dateStr ? `, race on ${dateStr}` : ''}, plus the latest news. Updated every 15 minutes.`, 160);
 
   const country = GP_COUNTRY[race.name];
   const gpEnd = gpDate ? new Date(gpDate.getTime() + 2 * 60 * 60 * 1000) : null;
   const eventLd = {
     '@context': 'https://schema.org',
     '@type': 'SportsEvent',
-    name: `Formula 1 ${race.name} Grand Prix 2026`,
+    name: `Formula 1 ${fullName} ${year}`,
     ...(gpDate ? { startDate: race.sessions.gp, endDate: gpEnd.toISOString() } : {}),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
@@ -1490,7 +1539,7 @@ function renderGpPage(race, articles) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'F1 Newsletter', item: 'https://www.f1newsletter.com' },
-      { '@type': 'ListItem', position: 2, name: `${race.name} GP 2026`, item: url }
+      { '@type': 'ListItem', position: 2, name: `${fullName} ${year}`, item: url }
     ]
   };
 
@@ -1522,7 +1571,7 @@ function renderGpPage(race, articles) {
         <div class="team-hero-top">
           <div class="team-hero-bar"></div>
           <div class="team-hero-titles">
-            <h1>${escapeHtml(race.name)} Grand Prix 2026</h1>
+            <h1>${escapeHtml(fullName)} ${year}</h1>
             <p class="team-hero-drivers">${escapeHtml(race.location || '')}${race.round ? ` · Round ${race.round}` : ''}</p>
           </div>
           ${posLine ? `<span class="team-hero-standing">${escapeHtml(posLine)}</span>` : ''}
@@ -1530,13 +1579,13 @@ function renderGpPage(race, articles) {
         ${navLinks ? `<nav class="team-nav">${navLinks}</nav>` : ''}
       </div>
       ${scheduleTable}
-      <div class="team-feed">${renderArticleCards(articles, `No recent news found for the ${race.name} Grand Prix yet.`)}</div>
+      <div class="team-feed">${renderArticleCards(articles, `No recent news found for the ${fullName} yet.`)}</div>
     </div>
   </main>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
-${pageHead({ title, desc, url, ogAlt: `${race.name} Grand Prix 2026 schedule on F1 Newsletter`, jsonLd: [breadcrumbLd, eventLd] })}
+${pageHead({ title, desc, url, ogAlt: `${fullName} ${year} schedule on F1 Newsletter`, jsonLd: [breadcrumbLd, eventLd] })}
 ${pageChrome({ bodyData: `data-page="gp" data-feed="${slug}"`, mainHTML: main })}
 </html>`;
 }
@@ -1581,8 +1630,8 @@ app.get('/driver/:slug', async (req, res) => {
 
 app.get('/gp/:slug', async (req, res) => {
   try {
-    if (!calendarCache.data) await fetchNextSession();
-    const race = (calendarCache.data?.races || []).find(r => gpSlug(r) === req.params.slug);
+    await loadCalendar();
+    const race = findRace(req.params.slug);
     if (!race) return res.status(404).send('Grand Prix not found');
     await getNewsData().catch(() => cache.data);   // ensure cache.data.latest exists
     const articles = gpArticles(race);
