@@ -1247,10 +1247,16 @@ h1 {
 .dc-foot a:hover { color: #fff; }
 .dc-row { scroll-margin-top: 20px; }
 
+/* Lead paragraph on our story cards: desktop only */
+.article-lead { display: none; margin: 7px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); }
+
 /* Desktop: Top Stories spans two columns, one wide story under another */
 @media (min-width: 769px) {
   .column-top { flex-basis: calc(var(--col-w) * 2); width: calc(var(--col-w) * 2); }
   .column-top .team-name { font-size: 15px; }
   .column-top .article { padding: 14px 16px 18px; }
   .column-top .article-title { font-size: 21px; line-height: 1.25; font-weight: 700; }
+  .article-lead { display: block; }
+  .column-top .article-lead { font-size: 14px; }
+  .column-top .article-img { margin-top: 11px; }
 }

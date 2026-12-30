@@ -399,6 +399,7 @@ function buildArticleCardHTML(a) {
             <span class="lc">${count > 0 ? count : ''}</span>
           </button>
         </div>
+        ${a.link.startsWith('/') && a.summary ? `<p class="article-lead">${escHtml(a.summary)}</p>` : ''}
         ${imgHtml}
       </a>`;
 }

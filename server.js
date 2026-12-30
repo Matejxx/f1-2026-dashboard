@@ -1227,6 +1227,7 @@ function renderArticleCards(articles, emptyMsg) {
             ${LIKE_SVG}<span class="lc">${count > 0 ? count : ''}</span>
           </button>
         </div>
+        ${a.link.startsWith('/') && a.summary ? `<p class="article-lead">${escapeHtml(a.summary)}</p>` : ''}
         ${img}
       </a>`;
   }).join('');

@@ -9,7 +9,7 @@
 const m=location.hash.slice(1),w=document.querySelector('.w');
 const bub=(x,y,c,t,ls)=>`<div class="b" style="left:${x}%;top:${y}%"><div class="a" style="background:${c};${t=='F1'?'font-family:Titillium Web;font-style:italic;font-weight:900':''}">${t}</div><div style="display:grid;gap:.5em">${ls.map((l,i)=>`<div class="l" style="width:${l}em;${i?'opacity:.55':''}"></div>`).join('')}</div></div>`;
 if(m=='ic')document.body.className='ic';
-else if(m=='banner')w.innerHTML=`<div style="position:absolute;left:6%;top:50%;transform:translateY(-50%);font-size:6.4vw"><div class="lg">${'<i>F1</i><b>newsletter<span>.com</span></b>'}</div></div>`;
+else if(m=='banner')w.innerHTML=`<div style="position:absolute;left:6%;top:50%;transform:translateY(-50%);font-size:4.9vw"><div class="lg">${'<i>F1</i><b>newsletter<span>.com</span></b>'}</div></div>`;
 else w.innerHTML=`<div style="position:absolute;left:6.5%;top:11%;font-size:3.6vw"><div class="lg"><i>F1</i><b>newsletter<span>.com</span></b></div></div>
 <div style="position:absolute;left:6.5%;top:37%;font-weight:800;font-size:6.1vw;line-height:1.08;letter-spacing:-.03em">Join the<br>discussion</div><div style="position:absolute;left:6.5%;top:74%;font-size:2.35vw;font-weight:500;color:#b9c1cf">First week free</div>
 <div style="font-size:1.75vw">${bub(65,20,'#3f7f62','T',[9,6])}${bub(69,43,'#e10600','F1',[8,9.5])}${bub(65,66,'#3b5f9a','M',[7,4.5])}</div>`;
