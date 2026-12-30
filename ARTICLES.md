@@ -32,3 +32,8 @@ Red Bull Content Pool photos: licence ends 28 June 2027, replace them before the
 Hidden until these Railway variables exist: `WHOP_CLIENT_ID`, `WHOP_API_KEY`, `WHOP_PRODUCT_ID`, `WHOP_CHECKOUT_URL`.
 Database on the Railway volume (`DATA_DIR=/data`). Moderation: `/admin` (`ADMIN_PASSWORD`).
 Whop app redirect: `https://www.f1newsletter.com/account/whop`. After purchase: `https://www.f1newsletter.com/account/login`.
+
+## Diskusia: poznámky
+
+- Aplikácia vo Whope musí mať povolenie `oauth:token_exchange` (Developer → aplikácia → Permissions). Bez neho končí prihlásenie na „Login failed“ (`401 invalid_client` v logu).
+- Kto je vo Whope správcom biznisu F1newsletter.com, píše po prihlásení ako **F1newsletter.com** s odznakom Editor, bez prezývky a bez platenia. Môže mazať komentáre a blokovať členov. Rovnako píše aj ten, kto sa prihlási heslom cez `/admin`.
