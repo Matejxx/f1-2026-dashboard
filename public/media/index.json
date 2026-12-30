@@ -1,0 +1,91 @@
+{
+ "f1-driver-pay-ben-sulayem": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "ferrari-org-chart": {
+  "width": 1200,
+  "height": 1500,
+  "widths": [
+   480,
+   800,
+   1200
+  ]
+ },
+ "horner-ferrari-collage": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "byd-racing-bulls-cadillac": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "byd-zhengzhou-track": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "red-bull-hodgkinson-verstappen": {
+  "width": 3840,
+  "height": 2560,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "red-bull-first-engine-win": {
+  "width": 3840,
+  "height": 2561,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "red-bull-pierre-wache": {
+  "width": 3840,
+  "height": 2560,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "red-bull-rb22-side": {
+  "width": 3456,
+  "height": 1944,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ }
+}

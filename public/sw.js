@@ -3,7 +3,7 @@
    background" behaviour: API is network-first with a cached fallback so the app
    still opens (with the last fetch) when offline. */
 
-const VERSION      = 'f1nl-v4';
+const VERSION      = 'f1nl-v5';
 const SHELL_CACHE  = VERSION + '-shell';   // HTML + static assets
 const DATA_CACHE   = VERSION + '-data';    // /api/* responses
 const OFFLINE_URL  = '/offline.html';
@@ -65,6 +65,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;                          // never touch POST /api/like
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;           // let CDN/analytics/ads pass through
+
+  // Member sign-in, moderation and comments are personal → never cached
+  if (/^\/(account|admin|api\/discussion)(\/|$)/.test(url.pathname)) return;
 
   // API: always try network so we respect the server's 15-min shared cache,
   // but fall back to the last response when offline.

@@ -333,6 +333,36 @@ function renderColumns(teams) {
   });
 }
 
+// First column: our own stories. Stays first, reorderColumns() only moves teams.
+function renderTopStories(list) {
+  const scroll = document.getElementById('columnsScroll');
+  let col = document.getElementById('col-top');
+  if (!list || !list.length) { col?.remove(); return; }
+  if (!col) {
+    col = document.createElement('div');
+    col.className = 'column column-top';
+    col.id = 'col-top';
+    col.style.setProperty('--team-color', '#e10600');
+    col.innerHTML = `
+      <div class="column-header">
+        <a class="column-header-hit" href="/news" aria-label="All Top Stories" title="All Top Stories"></a>
+        <div class="column-header-top">
+          <div class="team-name-row">
+            <div class="team-color-bar"></div>
+            <div class="team-name">Top Stories</div>
+          </div>
+          <div class="article-count" id="count-top"></div>
+        </div>
+        <div class="team-drivers">Original stories by F1newsletter.com</div>
+        <span class="team-header-go" aria-hidden="true">›</span>
+      </div>
+      <div class="column-body" id="body-top"></div>`;
+    scroll.prepend(col);
+  }
+  document.getElementById('count-top').textContent = list.length;
+  renderArticles('top', list);
+}
+
 function renderArticles(teamId, articles, teamColor) {
   const body = document.getElementById(`body-${teamId}`);
   if (!body) return;
@@ -357,7 +387,7 @@ function buildArticleCardHTML(a) {
   const count   = likeCounts[a.id] || 0;
   const isLiked = likedByMe.has(a.id);
   return `
-      <a class="article" href="${escHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escHtml(a.id)}" data-pub="${escHtml(a.published || '')}">
+      <a class="article" href="${escHtml(a.link)}"${a.link.startsWith('/') ? '' : ' target="_blank" rel="noopener noreferrer"'} data-aid="${escHtml(a.id)}" data-pub="${escHtml(a.published || '')}">
         <div class="article-meta">
           <span class="article-source">${escHtml(a.source)}</span>
           <span class="article-time">${timeAgo(a.published)}</span>
@@ -519,6 +549,8 @@ async function loadNews() {
       updateColumnPoints();              // standings may have arrived before columns existed
       if (lastConstructors.length) reorderColumns(lastConstructors); // apply saved order
     }
+
+    renderTopStories(data.stories);
 
     // Populate articles
     data.teams.forEach(team => {
@@ -846,6 +878,127 @@ openBtn.addEventListener('click', openSupport);
 closeBtn.addEventListener('click', closeSupport);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
 
+// ── OUR STORIES: popup over the dashboard + discussion ────────────────────────
+// Every story has its own URL. On the homepage it opens in a popup and the
+// address bar shows that URL, so refresh, share and Google get the full page.
+const homeTitle = document.title;
+let storyBox = null;
+
+async function openStory(path, push = true) {
+  if (!storyBox) {
+    storyBox = document.createElement('div');
+    storyBox.className = 'story-overlay hidden';
+    storyBox.innerHTML = `<div class="story-popup" role="dialog" aria-modal="true" aria-label="Story" tabindex="-1">
+      <button class="story-close" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <div class="story-scroll"></div></div>`;
+    document.body.appendChild(storyBox);
+    storyBox.addEventListener('click', e => { if (e.target === storyBox || e.target.closest('.story-close')) closeStory(); });
+  }
+  const scroll = storyBox.querySelector('.story-scroll');
+  scroll.innerHTML = `<div class="story">${skeletonCards(3)}</div>`;
+  storyBox.classList.remove('hidden');
+  storyBox.firstElementChild.focus({ preventScroll: true });
+  // One history entry however many stories are read in a row → Back returns home
+  if (push) history[history.state?.story ? 'replaceState' : 'pushState']({ story: path }, '', path);
+  try {
+    const res = await fetch(path.replace('/news/', '/api/story/'));
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    if (location.pathname !== path) return; // closed meanwhile
+    scroll.innerHTML = d.html;
+    scroll.scrollTop = 0;
+    document.title = d.title;
+    initDiscussion(scroll);
+  } catch (_) {
+    if (location.pathname === path) location.reload(); // fall back to the full page
+  }
+}
+function hideStory() {
+  storyBox?.classList.add('hidden');
+  if (storyBox) storyBox.querySelector('.story-scroll').innerHTML = ''; // stops videos
+  document.title = homeTitle;
+}
+function closeStory() { history.state?.story ? history.back() : hideStory(); }
+
+if (!document.body.dataset.page) {
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('a[href^="/news/"]');
+    if (!a) return;
+    e.preventDefault();
+    openStory(a.getAttribute('href').split(/[?#]/)[0]);
+  });
+  window.addEventListener('popstate', () => (history.state?.story ? openStory(history.state.story, false) : hideStory()));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && storyBox && !storyBox.classList.contains('hidden')) closeStory(); });
+}
+
+// A story page reached by reloading a popup URL: Back changes the address only,
+// so load whatever that address is.
+if (document.body.dataset.page === 'story') {
+  const here = location.pathname;
+  window.addEventListener('popstate', () => { if (location.pathname !== here) location.reload(); });
+}
+
+// The page HTML is shared and cached, so the reader's own state is fetched
+function initDiscussion(root) {
+  const dk = root.querySelector('#discussion');
+  if (!dk) return;
+  let parent = null;
+  const say = (t, ok) => { const m = dk.querySelector('.dc-msg'); if (!m) return; m.textContent = t; m.hidden = !t; m.classList.toggle('ok', !!ok); };
+  const api = async (method, path, body) => {
+    const res = await fetch(`/api/discussion/${path}`, {
+      method, credentials: 'same-origin', headers: { 'X-F1NL': '1', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'That did not work. Please try again.');
+    return d;
+  };
+  const load = async () => {
+    const d = await api('GET', `story/${dk.dataset.story}`);
+    dk.innerHTML = d.html; parent = null;
+    dk.querySelectorAll('[data-dc-back]').forEach(a => { a.href += `?back=${encodeURIComponent(`/news/${dk.dataset.story}`)}`; });
+  };
+  const act = async (btn, fn) => {
+    if (btn) btn.disabled = true;
+    say('');
+    try { await fn(); } catch (e) { say(e.message); }
+    if (btn) btn.disabled = false;
+  };
+  dk.addEventListener('click', e => {
+    const b = e.target.closest('[data-dc]');
+    if (!b) return;
+    const { dc, id, nick } = b.dataset;
+    const re = dk.querySelector('.dc-re');
+    if (dc === 'reply') {
+      parent = id; re.hidden = false; re.firstElementChild.textContent = `Replying to ${nick}`;
+      dk.querySelector('textarea').focus();
+    }
+    if (dc === 'unreply') { parent = null; re.hidden = true; }
+    if (dc === 'logout') act(b, async () => { await api('POST', 'logout'); await load(); });
+    if (dc === 'delete' && confirm('Delete this comment?')) act(b, async () => { await api('DELETE', `comment/${id}`); await load(); });
+    if (dc === 'ban' && confirm(`Block ${nick}?`)) act(b, async () => { await api('POST', `block/${id}`, { on: true }); await load(); });
+    if (dc === 'recheck') act(b, async () => { const d = await api('POST', 'check'); await load(); if (!d.member) say('We could not find a membership yet. If you have just joined, try again in a minute.'); });
+  });
+  dk.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    act(f.querySelector('.btn'), async () => {
+      if (f.dataset.dcForm === 'nick') { await api('POST', 'nickname', { nick: f.nick.value }); await load(); return; }
+      const { id } = await api('POST', `story/${dk.dataset.story}`, { text: f.text.value, parent });
+      await load();
+      document.getElementById(`comment-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  });
+  const state = new URLSearchParams(location.search).get('discussion');
+  load().then(() => {
+    if (location.hash) (document.getElementById(location.hash.slice(1)) || dk).scrollIntoView();
+    if (state) {
+      say(state === 'cancelled' ? 'You cancelled the login.' : 'Login failed. Please try again.');
+      history.replaceState(history.state, '', `${location.pathname}#discussion`);
+    }
+  }).catch(() => { dk.hidden = true; });
+}
+
 // Kick off
 const PAGE = document.body.dataset.page;
 const IS_FEED_PAGE = PAGE === 'team' || PAGE === 'driver' || PAGE === 'gp';
@@ -865,6 +1018,14 @@ if (IS_FEED_PAGE) {
   window.addEventListener('load', relayout);
   let masonryTimer;
   window.addEventListener('resize', () => { clearTimeout(masonryTimer); masonryTimer = setTimeout(relayout, 120); });
+} else if (PAGE) {                                        // our stories: no live feed to refresh
+  setStatus('live', '');
+  initDiscussion(document);
+  const relayout = () => requestAnimationFrame(layoutTeamMasonry);
+  relayout();
+  loadLikes().finally(wireServerArticles);
+  window.addEventListener('load', relayout);
+  window.addEventListener('resize', relayout);
 } else {
   loadLikes().then(() => loadNews());
 }

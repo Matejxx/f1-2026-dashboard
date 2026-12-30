@@ -3,11 +3,22 @@ const RSSParser   = require('rss-parser');
 const path        = require('path');
 const compression = require('compression');
 const { TEAM_CONTENT } = require('./content');
+const stories = require('./lib/stories');
 
 const app = express();
+app.set('trust proxy', 1); // Railway's proxy → correct req.ip
 app.use(compression()); // gzip všetky odpovede
 app.use(express.json());
 const PORT = process.env.PORT || 3000;
+
+// Discussion under our own stories (paid, via Whop). It must never take the
+// news site down: if its database cannot open, the site runs without it.
+let discussion = null;
+try {
+  discussion = { routes: require('./lib/comments-routes'), enabled: require('./lib/comments').enabled };
+} catch (e) {
+  console.error('[discussion] disabled:', e.message);
+}
 
 // 301 non-www → www (duplicate-content consolidation, matches canonical)
 app.use((req, res, next) => {
@@ -668,10 +679,10 @@ app.get('/api/news', async (req, res) => {
     const data = await getNewsData();
     // Homepage only needs teams + news; driver/latest buckets would ~3x the
     // payload, so they stay in-memory and are served per-page via /api/feed.
-    res.json({ teams: data.teams, news: data.news, fetchedAt: data.fetchedAt, totalArticles: data.totalArticles, cached: wasFresh });
+    res.json({ stories: stories.list().map(stories.card), teams: data.teams, news: data.news, fetchedAt: data.fetchedAt, totalArticles: data.totalArticles, cached: wasFresh });
   } catch (err) {
     console.error('Build failed:', err);
-    if (cache.data) return res.json({ teams: cache.data.teams, news: cache.data.news, fetchedAt: cache.data.fetchedAt, cached: true, stale: true });
+    if (cache.data) return res.json({ stories: stories.list().map(stories.card), teams: cache.data.teams, news: cache.data.news, fetchedAt: cache.data.fetchedAt, cached: true, stale: true });
     res.status(500).json({ error: 'Failed to fetch news' });
   }
 });
@@ -885,8 +896,12 @@ function buildFaqLd(nextSession, standingsData) {
 
 // Build noscript article list for Google (SSR SEO)
 function buildSSRArticles(newsData) {
-  if (!newsData) return '';
+  const own = stories.list();
   let html = '<noscript><div id="f1-seo-content">\n';
+  if (own.length) {
+    html += `<section>\n<h2><a href="/news">Top Stories</a></h2>\n<ul>\n${own.map(s => `<li><a href="${s.url}">${escapeHtml(s.title)}</a>: ${escapeHtml(s.description)}</li>`).join('\n')}\n</ul>\n</section>\n`;
+  }
+  if (!newsData) return html + '</div></noscript>';
 
   for (const team of newsData.teams) {
     const arts = (newsData.news[team.id] || []).slice(0, 15);
@@ -906,6 +921,13 @@ function buildItemListLd(newsData) {
   if (!newsData) return '';
   const items = [];
   let pos = 1;
+  for (const s of stories.list().slice(0, 5)) {
+    items.push({
+      '@type': 'ListItem', position: pos++,
+      item: { '@type': 'NewsArticle', headline: s.title, url: stories.SITE + s.url, image: stories.SITE + s.image.og, datePublished: s.published,
+        author: { '@type': 'Person', name: s.author }, publisher: { '@type': 'Organization', name: 'F1 Newsletter' } }
+    });
+  }
   for (const team of newsData.teams) {
     for (const a of (newsData.news[team.id] || []).slice(0, 3)) {
       items.push({
@@ -1194,7 +1216,7 @@ function renderArticleCards(articles, emptyMsg) {
       ? `<img class="article-img" src="${escapeHtml(a.image)}" alt="${escapeHtml(a.title)}" ${i === 0 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} onerror="this.remove()">`
       : '';
     return `
-      <a class="article" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer" data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
+      <a class="article" href="${escapeHtml(a.link)}"${a.link.startsWith('/') ? '' : ' target="_blank" rel="noopener noreferrer"'} data-aid="${escapeHtml(a.id)}" data-pub="${escapeHtml(a.published || '')}">
         <div class="article-meta">
           <span class="article-source">${escapeHtml(a.source || '')}</span>
           <span class="article-time">${timeAgoServer(a.published)}</span>
@@ -1211,7 +1233,7 @@ function renderArticleCards(articles, emptyMsg) {
 }
 
 // Shared <head> for every server-rendered feed page (team/driver/gp)
-function pageHead({ title, desc, url, ogAlt, jsonLd }) {
+function pageHead({ title, desc, url, ogAlt, jsonLd, ogTitle = title, image = 'https://www.f1newsletter.com/og-image.png', article = null }) {
   return `<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1219,21 +1241,24 @@ function pageHead({ title, desc, url, ogAlt, jsonLd }) {
 <meta name="description" content="${escapeHtml(desc)}">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <link rel="canonical" href="${url}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:type" content="${article ? 'article' : 'website'}">${article ? `
+<meta property="article:published_time" content="${article.published}">
+<meta property="article:modified_time" content="${article.updated}">
+<meta name="author" content="${escapeHtml(article.author)}">` : ''}
+<meta property="og:title" content="${escapeHtml(ogTitle)}">
 <meta property="og:description" content="${escapeHtml(desc)}">
 <meta property="og:url" content="${url}">
 <meta property="og:site_name" content="F1 Newsletter">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://www.f1newsletter.com/og-image.png">
+<meta property="og:image" content="${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${escapeHtml(ogAlt)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${escapeHtml(title)}">
+<meta name="twitter:title" content="${escapeHtml(ogTitle)}">
 <meta name="twitter:description" content="${escapeHtml(desc)}">
 <meta name="twitter:site" content="@f1newsletter">
-<meta name="twitter:image" content="https://www.f1newsletter.com/og-image.png">
+<meta name="twitter:image" content="${image}">
 <meta name="theme-color" content="#0e1117">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
@@ -1250,7 +1275,7 @@ function pageHead({ title, desc, url, ogAlt, jsonLd }) {
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-EJGYT7J51P"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-EJGYT7J51P');</script>
-${jsonLd.map(b => `<script type="application/ld+json">${JSON.stringify(b)}</script>`).join('\n')}
+${jsonLd.map(b => `<script type="application/ld+json">${JSON.stringify(b).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>`;
 }
 
@@ -1678,6 +1703,38 @@ app.get('/gp/:slug', async (req, res) => {
   }
 });
 
+// ── TOP STORIES (our own articles) ───────────────────────────────────────────
+const storyViews = require('./lib/story-views')({ pageHead, pageChrome, renderArticleCards, teams: TEAMS, drivers: DRIVERS, discussion: !!discussion?.enabled });
+
+app.get('/news', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=120').type('html').send(storyViews.listPage());
+});
+app.get('/news/:slug', (req, res) => {
+  const s = stories.bySlug(req.params.slug);
+  if (!s) return res.status(404).send('Story not found');
+  res.set('Cache-Control', 'public, max-age=300').type('html').send(storyViews.storyPage(s));
+});
+// Same article for the homepage popup
+app.get('/api/story/:slug', (req, res) => {
+  const s = stories.bySlug(req.params.slug);
+  if (!s) return res.status(404).json({ error: 'Story not found' });
+  res.set('Cache-Control', 'public, max-age=300').json({ title: s.seoTitle, html: storyViews.article(s) });
+});
+if (discussion?.enabled) {
+  const { CONTACT_EMAIL } = require('./lib/config');
+  app.get('/discussion-rules', (req, res) => res.type('html').send(storyViews.rulesPage(CONTACT_EMAIL, require('./lib/whop').PRICE)));
+}
+if (discussion) app.use(discussion.routes);
+
+// Google News sitemap: only the last 48 hours, as its spec asks
+app.get('/news-sitemap.xml', (req, res) => {
+  const recent = stories.list().filter(s => Date.now() - new Date(s.published) < 48 * 3600e3);
+  res.set('Cache-Control', 'public, max-age=600').type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+${recent.map(s => `  <url><loc>${stories.SITE}${s.url}</loc><news:news><news:publication><news:name>F1 Newsletter</news:name><news:language>en</news:language></news:publication><news:publication_date>${s.published}</news:publication_date><news:title>${escapeXml(s.title)}</news:title></news:news></url>`).join('\n')}
+</urlset>`);
+});
+
 // ── DYNAMIC SITEMAP ──────────────────────────────────────────────────────────
 app.get('/sitemap.xml', (req, res) => {
   // Real lastmod from cache data — an always-today lastmod is a signal
@@ -1685,6 +1742,8 @@ app.get('/sitemap.xml', (req, res) => {
   const newsDate = cache.timestamp ? new Date(cache.timestamp).toISOString().slice(0, 10) : null;
   const urls = [
     { loc: 'https://www.f1newsletter.com/', changefreq: 'always', priority: '1.0', lastmod: newsDate },
+    ...(stories.list().length ? [{ loc: `${stories.SITE}/news`, changefreq: 'daily', priority: '0.9', lastmod: stories.list()[0].published.slice(0, 10) }] : []),
+    ...stories.list().map(s => ({ loc: stories.SITE + s.url, changefreq: 'weekly', priority: '0.9', lastmod: s.updated.slice(0, 10) })),
     ...TEAMS.map(t => {
       const newest = cache.data?.news?.[t.id]?.[0]?.published;
       const d = newest ? new Date(newest) : null;
@@ -1732,7 +1791,8 @@ function escapeXml(s) {
 app.get('/feed.xml', async (req, res) => {
   try {
     const data = await getNewsData().catch(() => cache.data);
-    const items = (data?.latest || []).slice(0, 50);
+    const own = stories.list().slice(0, 20).map(s => ({ id: stories.SITE + s.url, title: s.title, link: stories.SITE + s.url, source: s.author, published: s.published, summary: s.description }));
+    const items = [...own, ...(data?.latest || []).slice(0, 50)].sort((a, b) => new Date(b.published) - new Date(a.published));
     const built = data?.fetchedAt || new Date().toISOString();
     const body = items.map(a => `    <item>
       <title>${escapeXml(a.title)}</title>

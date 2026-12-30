@@ -9,3 +9,6 @@ standings_cache.json
 *.jks
 twa/
 android.keystore
+
+# Discussion database + locally generated secrets
+data/

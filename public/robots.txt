@@ -4,7 +4,11 @@ Allow: /api/standings
 Allow: /api/next-session
 Allow: /api/calendar
 Allow: /api/likes
+Allow: /api/story/
 Allow: /
 Disallow: /api/
+Disallow: /account/
+Disallow: /admin
 
 Sitemap: https://www.f1newsletter.com/sitemap.xml
+Sitemap: https://www.f1newsletter.com/news-sitemap.xml
