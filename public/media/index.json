@@ -107,5 +107,15 @@
    1200,
    1600
   ]
+ },
+ "norris-ln4-fusion-fittipaldi": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
  }
 }
