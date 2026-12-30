@@ -117,5 +117,24 @@
    1200,
    1600
   ]
+ },
+ "audi-3d-printed-front-wing": {
+  "width": 2640,
+  "height": 1485,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "audi-3d-printed-front-wing-side": {
+  "width": 1320,
+  "height": 1190,
+  "widths": [
+   480,
+   800,
+   1200
+  ]
  }
 }
