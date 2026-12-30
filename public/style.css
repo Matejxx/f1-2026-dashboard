@@ -1247,13 +1247,10 @@ h1 {
 .dc-foot a:hover { color: #fff; }
 .dc-row { scroll-margin-top: 20px; }
 
-/* Desktop: Top Stories spans two columns — newest story large, the rest in pairs */
+/* Desktop: Top Stories spans two columns, one wide story under another */
 @media (min-width: 769px) {
   .column-top { flex-basis: calc(var(--col-w) * 2); width: calc(var(--col-w) * 2); }
   .column-top .team-name { font-size: 15px; }
-  .column-top .column-body { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
-  .column-top .article { min-width: 0; }
-  .column-top .article:first-child { grid-column: 1 / -1; }
-  .column-top .article:first-child .article-title { font-size: 21px; line-height: 1.25; font-weight: 700; }
-  .column-top .article:nth-child(even) { border-right: 1px solid var(--border); }
+  .column-top .article { padding: 14px 16px 18px; }
+  .column-top .article-title { font-size: 21px; line-height: 1.25; font-weight: 700; }
 }
