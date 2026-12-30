@@ -1209,10 +1209,11 @@ h1 {
 .story-close:hover { background: var(--border); }
 .story-popup .story h1 { padding-right: 34px; }
 @media (max-width: 768px) {
-  .story-overlay { padding: 0; }
+  /* header (logo, countdown, calendar, menu) stays visible; 140 = below calendar and drawer */
+  .story-overlay { top: var(--header-h); z-index: 140; padding: 0; }
   .story-popup { border: 0; border-radius: 0; max-width: none; }
   .story-scroll { padding: 20px 16px 60px; }
-  .story-close { position: fixed; top: 10px; right: 10px; }
+  .story-close { top: 10px; right: 10px; }
   .story { font-size: 16.5px; }
   .story h1 { font-size: 25px; }
   .st-lead { font-size: 17px; }

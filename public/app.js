@@ -959,6 +959,10 @@ if (!document.body.dataset.page) {
     openStory(a.getAttribute('href').split(/[?#]/)[0]);
   });
   window.addEventListener('popstate', () => (history.state?.story ? openStory(history.state.story, false) : hideStory()));
+  // On phones the header stays above an open story: tapping the name goes home
+  document.querySelector('.header-left')?.addEventListener('click', e => {
+    if (storyBox && !storyBox.classList.contains('hidden') && e.target.closest('.f1-logo, .header-titles')) closeStory();
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && storyBox && !storyBox.classList.contains('hidden')) closeStory(); });
 }
 
