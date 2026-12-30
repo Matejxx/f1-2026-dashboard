@@ -879,6 +879,35 @@ openBtn.addEventListener('click', openSupport);
 closeBtn.addEventListener('click', closeSupport);
 overlay.addEventListener('click', e => { if (e.target === overlay) closeSupport(); });
 
+// ── SIDEWAYS SCROLL FOR A PLAIN MOUSE: arrows + wheel over the column headers ─
+(function initColumnArrows() {
+  const box = document.getElementById('columnsScroll');
+  const prev = document.getElementById('colsPrev'), next = document.getElementById('colsNext');
+  if (!box || !prev || !next) return;
+  const update = () => {
+    const max = box.scrollWidth - box.clientWidth;
+    prev.hidden = box.scrollLeft < 8;
+    next.hidden = box.scrollLeft > max - 8;
+  };
+  // Move by the columns that fit on screen, keep one visible for orientation
+  const go = dir => {
+    const w = box.querySelector('.column:last-child')?.offsetWidth || 300;
+    box.scrollBy({ left: dir * Math.max(w, box.clientWidth - w), behavior: 'smooth' });
+  };
+  prev.addEventListener('click', () => go(-1));
+  next.addEventListener('click', () => go(1));
+  box.addEventListener('scroll', update, { passive: true });
+  // Headers do not scroll vertically, so the wheel moves the columns there
+  box.addEventListener('wheel', e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || !e.target.closest('.column-header')) return;
+    e.preventDefault();
+    box.scrollBy({ left: e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY });
+  }, { passive: false });
+  new ResizeObserver(update).observe(box);
+  new MutationObserver(update).observe(box, { childList: true });
+  update();
+})();
+
 // ── OUR STORIES: popup over the dashboard + discussion ────────────────────────
 // Every story has its own URL. On the homepage it opens in a popup and the
 // address bar shows that URL, so refresh, share and Google get the full page.
