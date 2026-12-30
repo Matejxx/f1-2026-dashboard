@@ -87,5 +87,15 @@
    1200,
    1600
   ]
+ },
+ "verstappen-drivers-vote-board": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
  }
 }
