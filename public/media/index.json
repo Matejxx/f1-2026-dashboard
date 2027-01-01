@@ -137,16 +137,6 @@
    1200
   ]
  },
- "rosberg-trophy-toto-wolff": {
-  "width": 1920,
-  "height": 1080,
-  "widths": [
-   480,
-   800,
-   1200,
-   1600
-  ]
- },
  "wolff-lauda-vienna-2016": {
   "width": 1600,
   "height": 900,
@@ -157,7 +147,17 @@
    1600
   ]
  },
- "verstappen-red-bull-can": {
+ "ferrari-sf-26-show": {
+  "width": 1800,
+  "height": 849,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "rosberg-waves-vienna-2016": {
   "width": 1920,
   "height": 1080,
   "widths": [
@@ -167,9 +167,19 @@
    1600
   ]
  },
- "ferrari-sf-26-show": {
-  "width": 1800,
-  "height": 849,
+ "rosberg-trophy-2016": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "verstappen-podium-zandvoort": {
+  "width": 1920,
+  "height": 1080,
   "widths": [
    480,
    800,

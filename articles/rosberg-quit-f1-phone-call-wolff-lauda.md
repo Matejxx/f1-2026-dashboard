@@ -4,9 +4,9 @@ description: They had dinner together on the plane and Nico Rosberg said nothing
 seo_title: How Nico Rosberg told Toto Wolff he was quitting F1
 seo_description: Ten years on, Nico Rosberg explains how he told Toto Wolff he was quitting F1 as 2016 champion, what Wolff said and why Niki Lauda was angry.
 tags: Nico Rosberg, Toto Wolff, Niki Lauda, Mercedes, Valtteri Bottas
-cover: rosberg-trophy-toto-wolff
-cover_alt: Nico Rosberg holding the world championship trophy next to a photo of Toto Wolff in a black Mercedes hat
-cover_caption: Nico Rosberg with the trophy five days after announcing his retirement, and Toto Wolff in Vienna on the day it was announced. Photos: Raimond Spekking and MacKrys (CC BY-SA 4.0) / Wikimedia Commons, cropped and combined
+cover: rosberg-waves-vienna-2016
+cover_alt: Nico Rosberg in a black Mercedes jacket waving to the crowd in Vienna
+cover_caption: Nico Rosberg in Vienna on 2 December 2016, the day he announced his retirement from Formula 1. Photo: MacKrys (CC BY-SA 4.0) / Wikimedia Commons, cropped
 published_at: 2027-01-02T08:00:00Z
 source_slug: rosberg-wolff-lauda-koniec-f1-2016
 ---
@@ -53,6 +53,8 @@ One free seat in the best car moved half the grid. Lauda claimed at the time tha
 | Felipe Massa | A way out of retirement and back to Williams for 2017 |
 | Lewis Hamilton | A new team-mate and four more titles with Mercedes |
 | Pascal Wehrlein | Nothing. Being Mercedes reserve did not help him and he went to Sauber |
+
+![Nico Rosberg with the world championship trophy](rosberg-trophy-2016 "Rosberg with the world championship trophy five days after announcing his retirement. Photo: Raimond Spekking (CC BY-SA 4.0) / Wikimedia Commons, cropped")
 
 Rosberg now calls Bottas an amazing replacement. He says the decision was right, even if it scared him at the time. He had a small child at home, a second on the way, and felt he was at his peak.
 

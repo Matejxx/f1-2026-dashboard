@@ -4,9 +4,9 @@ description: Max Verstappen told Red Bull's founder he wanted to stay with one t
 seo_title: Verstappen to Ferrari? He told Mateschitz something else
 seo_description: Max Verstappen wants to end his F1 career at Red Bull and says his 2030 contract may be his last. What he told Mateschitz and why Ferrari does not tempt him.
 tags: Max Verstappen, Red Bull, Ferrari, Dietrich Mateschitz, Lewis Hamilton
-cover: verstappen-red-bull-can
-cover_alt: Max Verstappen in a blue team cap drinking from a can of Red Bull
-cover_caption: Max Verstappen in Melbourne before the 2026 Australian Grand Prix. Photo: Yu Chu Chin (CC BY-SA 4.0) / Wikimedia Commons, cropped
+cover: verstappen-podium-zandvoort
+cover_alt: Max Verstappen in Red Bull overalls on the podium at Zandvoort
+cover_caption: Max Verstappen on the podium at Zandvoort in 2024. Photo: Steffen Prößdorf (CC BY-SA 4.0) / Wikimedia Commons, cropped
 published_at: 2027-01-02T13:00:00Z
 source_slug: verstappen-mateschitz-sen-red-bull-ferrari
 ---
