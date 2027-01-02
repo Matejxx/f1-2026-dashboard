@@ -207,26 +207,6 @@
    1600
   ]
  },
- "hulkenberg-china-2026": {
-  "width": 1920,
-  "height": 1080,
-  "widths": [
-   480,
-   800,
-   1200,
-   1600
-  ]
- },
- "hulkenberg-mechanics-monza-2026": {
-  "width": 1600,
-  "height": 1044,
-  "widths": [
-   480,
-   800,
-   1200,
-   1600
-  ]
- },
  "zak-brown-mclaren-mercedes-mp4-16": {
   "width": 1600,
   "height": 1067,
@@ -238,6 +218,26 @@
   ]
  },
  "audi-hulkenberg-bortoleto-zandvoort-2026": {
+  "width": 1600,
+  "height": 900,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "hulkenberg-monza-grid-2026": {
+  "width": 1920,
+  "height": 1080,
+  "widths": [
+   480,
+   800,
+   1200,
+   1600
+  ]
+ },
+ "hulkenberg-audi-monza-2026": {
   "width": 1600,
   "height": 900,
   "widths": [

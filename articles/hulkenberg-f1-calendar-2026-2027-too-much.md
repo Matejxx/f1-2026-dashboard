@@ -4,9 +4,9 @@ description: Mechanics, caterers and drivers were at or beyond their limit by th
 seo_title: Hülkenberg: F1's calendar is too much. What 2027 brings
 seo_description: Nine races in eleven weekends was too much, says Nico Hülkenberg. We compared the 2026 and 2027 F1 calendars. There will be more races and more sprints.
 tags: Nico Hülkenberg, Audi, Charles Leclerc, Sergio Pérez, F1 calendar
-cover: hulkenberg-china-2026
-cover_alt: Nico Hülkenberg in sunglasses and an Audi jacket in China
-cover_caption: Nico Hülkenberg in China in March 2026. Photo: Liauzh (CC BY 4.0) / Wikimedia Commons, cropped
+cover: hulkenberg-monza-grid-2026
+cover_alt: Nico Hülkenberg in his helmet and Audi race suit on the grid at Monza
+cover_caption: Nico Hülkenberg on the grid at Monza in September 2026. Photo: Gzzz (CC BY-SA 4.0) / Wikimedia Commons, cropped
 published_at: 2027-01-03T13:00:00Z
 source_slug: hulkenberg-kalendar-f1-2026-2027-pretazenie
 ---
@@ -34,7 +34,7 @@ The worst jump came near the end. Las Vegas and Qatar are eleven hours apart, an
 
 [Charles Leclerc](/driver/leclerc) spoke up too. He said the number of races is already at the absolute limit and that mechanics have it hardest. He suggested that teams rotate their staff.
 
-![Hülkenberg and Audi mechanics on the grid at Monza](hulkenberg-mechanics-monza-2026 "Nico Hülkenberg and Audi mechanics on the grid at Monza in September 2026. Photo: Gzzz (CC BY-SA 4.0) / Wikimedia Commons, cropped")
+![Hülkenberg in the Audi R26 at Monza](hulkenberg-audi-monza-2026 "Nico Hülkenberg in qualifying at Monza in September 2026. Photo: Eustace Bagge (CC BY 4.0) / Wikimedia Commons, cropped")
 
 ## What changes in 2027
 
